@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>피블스 플랜 - 만국기 하드모드 (최대 10x10)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, sans-serif; }
+    body {
+      margin: 0; background: #111318; color: #f1f3f5;
+      display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; letter-spacing: -0.5px; }
+    .sub { color: #868e96; font-size: 0.9rem; margin-bottom: 18px; text-align: center; }
+    .card {
+      background: #1c1f26; border: 1px solid #2c313c; border-radius: 14px;
+      padding: 20px; width: 100%; max-width: 740px; text-align: center;
+      transition: max-width 0.2s ease;
+    }
+    /* 7x7 이상 대형 그리드일 때 카드 너비 자동 확장 */
+    .card.wide-mode { max-width: 1120px; }
+
+    .settings-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px; text-align: left; margin-bottom: 22px;
+    }
+    .setting-box {
+      background: #14171d; border: 1px solid #2b303b; border-radius: 10px; padding: 14px;
+    }
+    .setting-box label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.95rem; font-weight: 600; color: #e9ecef; margin-bottom: 6px;
+    }
+    .setting-desc { font-size: 0.8rem; color: #868e96; line-height: 1.4; }
+    select, input[type="range"] {
+      width: 100%; margin-top: 8px; background: #1c1f26; color: #fff;
+      border: 1px solid #3b4252; border-radius: 6px; padding: 6px;
+    }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: #339af0; cursor: pointer; }
+
+    .status-bar {
+      display: flex; justify-content: space-between; margin-bottom: 14px;
+      font-weight: 600; color: #adb5bd; font-size: 0.95rem;
+    }
+    .flag-stage {
+      height: 220px; display: flex; align-items: center; justify-content: center;
+      background: #14171d; border-radius: 10px; margin-bottom: 16px;
+    }
+    .flag-stage img {
+      max-height: 170px; max-width: 85%; border-radius: 6px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    }
+    .flag-grid {
+      display: grid; gap: 6px; margin: 14px 0;
+    }
+    .flag-grid.dense { gap: 4px; }
+    .flag-item {
+      background: #14171d; border: 2px solid transparent; border-radius: 6px;
+      padding: 4px; cursor: pointer; transition: 0.12s;
+      display: flex; align-items: center; justify-content: center;
+      aspect-ratio: 4 / 3; position: relative;
+    }
+    .flag-grid.dense .flag-item { padding: 2px; border-radius: 4px; }
+    .flag-item img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+    .flag-item.selected { border-color: #339af0; background: rgba(51, 154, 240, 0.22); }
+    .flag-item.correct { border-color: #51cf66; background: rgba(81, 207, 102, 0.25); }
+    .flag-item.wrong { border-color: #ff6b6b; background: rgba(255, 107, 107, 0.25); }
+    .flag-item.missed { border-style: dashed; border-color: #fcc419; }
+    .badge-fake {
+      position: absolute; bottom: 2px; right: 2px; font-size: 0.55rem;
+      background: #fa5252; color: #fff; padding: 1px 4px; border-radius: 3px; font-weight: 700;
+    }
+
+    button {
+      background: #339af0; color: #fff; border: none; border-radius: 8px;
+      padding: 12px 24px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    button:hover:not(:disabled) { background: #228be6; }
+    button:disabled { background: #343a40; color: #868e96; cursor: not-allowed; }
+    .btn-secondary { background: #343a40; margin-left: 8px; }
+    .btn-secondary:hover { background: #495057; }
+    .hidden { display: none; }
+    .result-box { margin-top: 16px; font-size: 1.05rem; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <h1>피블스 플랜 : 만국기</h1>
+  <div class="sub">10개의 국기를 1초씩 3회 암기한 뒤, 보드에서 정답 국기를 찾아내세요.</div>
+
+  <div class="card" id="main-card">
+    <!-- 시작 및 난이도 설정 화면 -->
+    <div id="screen-start">
+      <div class="settings-grid">
+        <div class="setting-box">
+          <label>
+            <span>🔥 하드모드 1: 유사 국기 집중</span>
+            <input type="checkbox" id="opt-similar" />
+          </label>
+          <div class="setting-desc">삼색기, 북유럽 십자가 등 디자인이 헷갈리는 국가 그룹을 우선 출제합니다.</div>
+        </div>
+
+        <div class="setting-box">
+          <label>
+            <span>🎭 하드모드 2: 가짜(Fake) 국기 함정</span>
+            <input type="checkbox" id="opt-fake" />
+          </label>
+          <div class="setting-desc">정답 국기의 좌우·상하 반전 및 색상 변형으로 만든 가짜 국기를 오답에 섞습니다.</div>
+        </div>
+
+        <div class="setting-box">
+          <label>
+            <span>📐 선택 단계 그리드 크기</span>
+            <span id="grid-label" style="color:#339af0;">5 × 5 (25칸)</span>
+          </label>
+          <select id="opt-grid" onchange="updateSettingLabels()">
+            <option value="4">4 × 4 (16칸)</option>
+            <option value="5" selected>5 × 5 (25칸 - 방송 기본)</option>
+            <option value="6">6 × 6 (36칸)</option>
+            <option value="7">7 × 7 (49칸)</option>
+            <option value="8">8 × 8 (64칸)</option>
+            <option value="9">9 × 9 (81칸)</option>
+            <option value="10">10 × 10 (100칸 - 극한)</option>
+          </select>
+        </div>
+
+        <div class="setting-box">
+          <label>
+            <span>🎯 찾아야 할 정답 국기 개수</span>
+            <span id="pick-label" style="color:#339af0;">5개</span>
+          </label>
+          <input type="range" id="opt-pick" min="3" max="10" value="5" oninput="updateSettingLabels()" />
+          <div class="setting-desc">암기할 10개 국기 중 선택 단계에서 골라낼 정답 수입니다.</div>
+        </div>
+      </div>
+
+      <button id="start-btn" onclick="startGame()">게임 시작</button>
+      <div id="game-error" class="result-box hidden" role="alert"></div>
+    </div>
+
+    <!-- 암기 화면 -->
+    <div id="screen-memorize" class="hidden">
+      <div class="status-bar">
+        <span id="cycle-info">회차: 1 / 3</span>
+        <span id="index-info">순서: 1 / 10</span>
+      </div>
+      <div class="flag-stage">
+        <img id="current-flag" src="" alt="국기" />
+      </div>
+    </div>
+
+    <!-- 선택 화면 -->
+    <div id="screen-select" class="hidden">
+      <div class="status-bar">
+        <span id="select-count">선택: 0 / 5</span>
+        <span id="timer-text">경과 시간: 0.0초</span>
+      </div>
+      <div class="flag-grid" id="flag-grid"></div>
+      <button id="submit-btn" onclick="submitAnswer()" disabled>선택 완료 후 제출</button>
+      <div id="result-area" class="result-box hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    const SIMILAR_GROUPS = {
+      tricolor_v: ['fr', 'it', 'ie', 'be', 'ro', 'td', 'ml', 'gn', 'ci', 'ng', 'pe', 'mx'],
+      tricolor_h: ['nl', 'lu', 'ru', 'bg', 'hu', 'de', 'at', 'ee', 'lt', 'lv', 'ye', 'eg', 'iq', 'sy'],
+      nordic_cross: ['se', 'no', 'fi', 'dk', 'is', 'ch', 'ge', 'gb', 'gr'],
+      red_white_star_crescent: ['tr', 'tn', 'sg', 'id', 'mc', 'pl', 'bh', 'qa', 'jp', 'kr'],
+      pan_arab_african: ['ae', 'kw', 'jo', 'ps', 'sd', 'gh', 'sn', 'cm', 'et', 'bo'],
+      blue_yellow_stars: ['br', 'ua', 'kz', 'pw', 'ba', 'xk', 'eu', 'so', 'fm', 'ar', 'uy']
+    };
+
+    // 10x10(100칸) 보드를 충분히 채울 수 있는 195개국 ISO 코드 전체 풀
+    const ALL_COUNTRIES = Array.from(new Set([
+      ...Object.values(SIMILAR_GROUPS).flat(),
+      'af','al','dz','ad','ao','ag','am','au','az','bs','bd','bb','by','bz','bj','bt','bw','bn','bf','bi',
+      'cv','kh','ca','cf','cl','cn','co','km','cg','cd','cr','hr','cu','cy','cz','dj','dm','do','ec','sv',
+      'gq','er','sz','fj','ga','gm','gt','gw','gy','ht','hn','in','ir','il','jm','ke','ki','kp','kg','la',
+      'lb','ls','lr','ly','li','mg','mw','my','mv','mt','mh','mr','mu','md','mn','me','ma','mz','mm','na',
+      'nr','np','nz','ni','ne','mk','om','pk','pa','pg','py','ph','pt','rw','kn','lc','vc','ws','sm','st',
+      'sa','rs','sc','sl','sk','si','sb','za','ss','es','lk','sr','tj','tz','th','tl','tg','to','tt','tm',
+      'tv','ug','ae','us','uz','vu','va','ve','vn','zm','zw'
+    ]));
+
+    let config = { similar: false, fake: false, gridCols: 5, pickCount: 5 };
+    let targetCodes = [];
+    let selectedIds = new Set();
+    let timerInterval = null;
+    let startTime = 0;
+    let isSubmitted = false;
+
+    const getFlagUrl = (code) => `https://flagcdn.com/w320/${code}.png`;
+
+    function updateSettingLabels() {
+      const cols = parseInt(document.getElementById('opt-grid').value, 10);
+      const pick = parseInt(document.getElementById('opt-pick').value, 10);
+      document.getElementById('grid-label').textContent = `${cols} × ${cols} (${cols * cols}칸)`;
+      document.getElementById('pick-label').textContent = `${pick}개`;
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    async function createFakeFlagDataUrl(code) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+
+          const mode = Math.floor(Math.random() * 3);
+          ctx.save();
+          if (mode === 0) {
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+          } else if (mode === 1) {
+            ctx.translate(0, canvas.height);
+            ctx.scale(1, -1);
+          } else {
+            ctx.filter = `hue-rotate(${[90, 140, 220][Math.floor(Math.random() * 3)]}deg) saturate(1.2)`;
+          }
+          ctx.drawImage(img, 0, 0);
+          ctx.restore();
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(getFlagUrl(code));
+        img.src = getFlagUrl(code);
+      });
+    }
+
+    async function startGame() {
+      const startBtn = document.getElementById('start-btn');
+      const gameError = document.getElementById('game-error');
+      startBtn.disabled = true;
+      gameError.classList.add('hidden');
+      gameError.textContent = '';
+
+      config = {
+        similar: document.getElementById('opt-similar').checked,
+        fake: document.getElementById('opt-fake').checked,
+        gridCols: parseInt(document.getElementById('opt-grid').value, 10),
+        pickCount: parseInt(document.getElementById('opt-pick').value, 10)
+      };
+
+      const similarPools = Object.values(SIMILAR_GROUPS).filter(group => group.length >= 10);
+      const countryPool = config.similar
+        ? similarPools[Math.floor(Math.random() * similarPools.length)]
+        : ALL_COUNTRIES;
+      targetCodes = shuffle([...new Set(countryPool)]).slice(0, 10);
+      selectedIds.clear();
+      isSubmitted = false;
+
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-memorize').classList.remove('hidden');
+      document.getElementById('screen-select').classList.add('hidden');
+
+      try {
+        const currentFlag = document.getElementById('current-flag');
+        for (let cycle = 0; cycle < 3; cycle++) {
+          for (let index = 0; index < targetCodes.length; index++) {
+            document.getElementById('cycle-info').textContent = `회차: ${cycle + 1} / 3`;
+            document.getElementById('index-info').textContent = `순서: ${index + 1} / 10`;
+            currentFlag.src = getFlagUrl(targetCodes[index]);
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+        }
+
+        await showSelectionScreen();
+      } catch (error) {
+        console.error('게임을 시작하지 못했습니다.', error);
+        document.getElementById('screen-memorize').classList.add('hidden');
+        document.getElementById('screen-select').classList.add('hidden');
+        document.getElementById('screen-start').classList.remove('hidden');
+        gameError.textContent = '게임을 준비하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.';
+        gameError.classList.remove('hidden');
+        startBtn.disabled = false;
+      }
+    }
+
+    async function showSelectionScreen() {
+      const slotCount = config.gridCols * config.gridCols;
+      const answerCodes = shuffle(targetCodes).slice(0, config.pickCount);
+      const entries = answerCodes.map(code => ({
+        code,
+        src: getFlagUrl(code),
+        isCorrect: true,
+        isFake: false
+      }));
+
+      const fakeCount = config.fake ? Math.min(3, slotCount - entries.length) : 0;
+      const fakeCodes = shuffle(targetCodes).slice(0, fakeCount);
+      const fakeEntries = await Promise.all(fakeCodes.map(async code => ({
+        code,
+        src: await createFakeFlagDataUrl(code),
+        isCorrect: false,
+        isFake: true
+      })));
+      entries.push(...fakeEntries);
+
+      const targetSet = new Set(targetCodes);
+      const distractorPool = ALL_COUNTRIES.filter(code => !targetSet.has(code));
+      const distractorCount = slotCount - entries.length;
+      if (distractorPool.length < distractorCount) {
+        throw new Error('국기 목록이 보드 크기를 채우기에 부족합니다.');
+      }
+      for (const code of shuffle(distractorPool).slice(0, distractorCount)) {
+        entries.push({ code, src: getFlagUrl(code), isCorrect: false, isFake: false });
+      }
+
+      const grid = document.getElementById('flag-grid');
+      const card = document.getElementById('main-card');
+      const submitButton = document.getElementById('submit-btn');
+      const resultArea = document.getElementById('result-area');
+      grid.replaceChildren();
+      grid.style.gridTemplateColumns = `repeat(${config.gridCols}, minmax(0, 1fr))`;
+      grid.classList.toggle('dense', config.gridCols >= 7);
+      card.classList.toggle('wide-mode', config.gridCols >= 7);
+      resultArea.classList.add('hidden');
+      resultArea.replaceChildren();
+      selectedIds.clear();
+
+      shuffle(entries).forEach((entry, index) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'flag-item';
+        item.dataset.id = String(index);
+        item.dataset.correct = String(entry.isCorrect);
+        item.dataset.fake = String(entry.isFake);
+        item.setAttribute('aria-label', entry.isFake ? '국기 선택지' : `국기 ${entry.code.toUpperCase()}`);
+
+        const image = document.createElement('img');
+        image.src = entry.src;
+        image.alt = `국기 ${entry.code.toUpperCase()}`;
+        image.draggable = false;
+        item.appendChild(image);
+
+        item.addEventListener('click', () => toggleSelection(item));
+        grid.appendChild(item);
+      });
+
+      document.getElementById('select-count').textContent = `선택: 0 / ${config.pickCount}`;
+      document.getElementById('timer-text').textContent = '경과 시간: 0.0초';
+      submitButton.disabled = true;
+      submitButton.textContent = '선택 완료 후 제출';
+      document.getElementById('screen-memorize').classList.add('hidden');
+      document.getElementById('screen-select').classList.remove('hidden');
+
+      startTime = Date.now();
+      if (timerInterval !== null) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const seconds = (Date.now() - startTime) / 1000;
+        document.getElementById('timer-text').textContent = `경과 시간: ${seconds.toFixed(1)}초`;
+      }, 100);
+    }
+
+    function toggleSelection(item) {
+      if (isSubmitted) return;
+
+      const id = item.dataset.id;
+      if (selectedIds.has(id)) {
+        selectedIds.delete(id);
+        item.classList.remove('selected');
+      } else if (selectedIds.size < config.pickCount) {
+        selectedIds.add(id);
+        item.classList.add('selected');
+      }
+
+      document.getElementById('select-count').textContent =
+        `선택: ${selectedIds.size} / ${config.pickCount}`;
+      const submitButton = document.getElementById('submit-btn');
+      submitButton.disabled = selectedIds.size !== config.pickCount;
+      submitButton.textContent = submitButton.disabled ? '선택 완료 후 제출' : '제출하기';
+    }
+
+    function submitAnswer() {
+      if (isSubmitted || selectedIds.size !== config.pickCount) return;
+      isSubmitted = true;
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+
+      const items = [...document.querySelectorAll('#flag-grid .flag-item')];
+      let correctCount = 0;
+      let wrongCount = 0;
+      for (const item of items) {
+        const isCorrect = item.dataset.correct === 'true';
+        const isFake = item.dataset.fake === 'true';
+        const isSelected = selectedIds.has(item.dataset.id);
+        item.disabled = true;
+        if (isFake) {
+          const badge = document.createElement('span');
+          badge.className = 'badge-fake';
+          badge.textContent = 'FAKE';
+          item.appendChild(badge);
+          item.setAttribute('aria-label', '가짜 국기');
+        }
+        if (isCorrect && isSelected) {
+          item.classList.add('correct');
+          correctCount++;
+        } else if (isCorrect) {
+          item.classList.add('missed');
+        } else if (isSelected) {
+          item.classList.add('wrong');
+          wrongCount++;
+        }
+      }
+
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+      const resultArea = document.getElementById('result-area');
+      const resultText = document.createElement('p');
+      resultText.textContent =
+        `정답 ${correctCount} / ${config.pickCount}개 · 오답 선택 ${wrongCount}개 · 경과 시간 ${elapsed}초`;
+      const restartButton = document.createElement('button');
+      restartButton.type = 'button';
+      restartButton.className = 'btn-secondary';
+      restartButton.textContent = '다시하기';
+      restartButton.addEventListener('click', resetGame);
+      resultArea.replaceChildren(resultText, restartButton);
+      resultArea.classList.remove('hidden');
+      document.getElementById('submit-btn').disabled = true;
+    }
+
+    function resetGame() {
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      isSubmitted = false;
+      document.getElementById('main-card').classList.remove('wide-mode');
+      document.getElementById('screen-select').classList.add('hidden');
+      document.getElementById('screen-memorize').classList.add('hidden');
+      document.getElementById('screen-start').classList.remove('hidden');
+      document.getElementById('start-btn').disabled = false;
+    }
+  </script>
+</body>
+</html>

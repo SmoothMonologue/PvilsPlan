@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>하우머치 - 가격 추리기 게임</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <button class="brand" id="brandButton" type="button" aria-label="게임 처음으로">
+        <span class="brand-mark">H</span>
+        <span>
+          <strong>하우머치</strong>
+          <small>HOW MUCH?</small>
+        </span>
+      </button>
+      <div class="topbar-actions">
+        <span class="status-pill" id="gameStatus">게임 설정 전</span>
+        <button class="icon-button" id="resetButton" type="button" title="게임 초기화">↻</button>
+      </div>
+    </header>
+
+    <section id="setupView" class="view active">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">HOST SETUP</p>
+          <h1>가격의 감각을<br><em>시험해 보세요.</em></h1>
+          <p class="hero-copy">게스트의 가치관을 읽고, 제한 안에서 가장 높은 가격을 제시하세요. 정보는 공개와 비공개로 나뉘어 한 라운드씩 쌓입니다.</p>
+        </div>
+        <div class="hero-figure" aria-hidden="true">
+          <span class="coin coin-one">₩</span>
+          <span class="coin coin-two">?</span>
+          <span class="coin coin-three">₩</span>
+        </div>
+      </div>
+
+      <div class="setup-grid">
+        <section class="panel setup-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="step-label">STEP 01</p>
+              <h2>게임 기본 설정</h2>
+            </div>
+            <span class="panel-number">01</span>
+          </div>
+
+          <div class="field-grid field-grid-three">
+            <label class="field">
+              <span>게스트 수</span>
+              <input id="guestCount" type="number" min="2" max="8" value="4">
+            </label>
+            <label class="field">
+              <span>참가자 수</span>
+              <input id="participantCount" type="number" min="2" max="8" value="4">
+            </label>
+            <label class="field">
+              <span>총 라운드 수</span>
+              <input id="roundCount" type="number" min="1" max="10" value="10">
+            </label>
+          </div>
+
+          <div class="field-grid field-grid-two">
+            <label class="field">
+              <span>참가자 제시 금액 총합 제한</span>
+              <input id="totalLimit" type="number" min="1" step="100" value="200000000">
+              <small>각 참가자에게 적용되는 전체 라운드 합산 제한</small>
+            </label>
+            <label class="field">
+              <span>추측 시간 (분)</span>
+              <input id="guessTime" type="number" min="1" max="60" step="1" value="10">
+              <small>각 라운드의 추측 단계에 적용됩니다</small>
+            </label>
+          </div>
+
+          <button class="primary-button full-width" id="buildSetupButton" type="button">구성표 만들기 <span>→</span></button>
+        </section>
+
+        <aside class="panel rules-panel">
+          <p class="step-label">GAME RULES</p>
+          <h2>이기는 방법</h2>
+          <ol class="rule-list">
+            <li><span>1</span><p>게스트가 제시한 가격의 합산이 낮은 상품부터 공개됩니다.</p></li>
+            <li><span>2</span><p>참가자는 공개·비공개 정보를 확인한 뒤 가격을 제시합니다.</p></li>
+            <li><span>3</span><p>게스트 최고가 이하에서 가장 높은 참가자 가격이 승점을 받습니다.</p></li>
+            <li><span>4</span><p>동률이면 다음으로 높은 가격의 참가자가 승점을 받습니다.</p></li>
+          </ol>
+        </aside>
+      </div>
+
+      <section id="configurationSection" class="panel configuration-panel hidden">
+        <div class="panel-heading">
+          <div>
+            <p class="step-label">STEP 02</p>
+            <h2>인원 및 상품 입력</h2>
+          </div>
+          <span class="panel-number">02</span>
+        </div>
+        <div id="configurationContent"></div>
+        <div class="action-row">
+          <button class="secondary-button" id="backToBasicButton" type="button">기본 설정으로</button>
+          <button class="primary-button" id="startGameButton" type="button">게임 시작 <span>→</span></button>
+        </div>
+      </section>
+    </section>
+
+    <section id="introView" class="view">
+      <div class="narrow-page">
+        <p class="eyebrow">GAME READY</p>
+        <h1 class="page-title">게임이 시작됩니다</h1>
+        <p class="page-subtitle">각 게스트가 모든 라운드에 제시한 가격의 합산입니다. 이 정보는 모든 참가자에게 공개됩니다.</p>
+
+        <div id="guestSummaryGrid" class="summary-grid"></div>
+
+        <div class="panel intro-order">
+          <div>
+            <p class="step-label">QUESTION ORDER</p>
+            <h2>첫 라운드 기본 순서</h2>
+            <small>각 라운드에서 주최자가 변경할 수 있습니다.</small>
+          </div>
+          <div id="questionOrder" class="order-list"></div>
+        </div>
+
+        <button class="primary-button full-width" id="beginRoundButton" type="button">첫 라운드 시작 <span>→</span></button>
+      </div>
+    </section>
+
+    <section id="gameView" class="view">
+      <div class="game-layout">
+        <aside class="game-sidebar">
+          <div class="round-progress">
+            <p class="step-label">CURRENT ROUND</p>
+            <div class="round-number"><span id="roundNumber">1</span><small>/ <span id="roundTotal">3</span></small></div>
+            <div class="progress-track"><div id="roundProgress" class="progress-fill"></div></div>
+          </div>
+
+          <div class="sidebar-section">
+            <p class="sidebar-label">라운드 상품</p>
+            <h2 id="sidebarProduct">-</h2>
+            <p id="sidebarRange" class="muted"></p>
+          </div>
+
+          <div class="sidebar-section">
+            <p class="sidebar-label">승점 현황</p>
+            <div id="scoreList" class="score-list"></div>
+          </div>
+
+          <div class="sidebar-section">
+            <p class="sidebar-label">게스트 제시 총액</p>
+            <div id="guestTotalList" class="score-list"></div>
+          </div>
+
+          <div class="sidebar-section">
+            <p class="sidebar-label">라운드 순서</p>
+            <div id="roundQueue" class="round-queue"></div>
+          </div>
+        </aside>
+
+        <div class="game-content">
+          <div id="guessStage" class="stage active">
+            <div class="stage-header">
+              <div>
+                <p class="eyebrow">GUESSING PHASE</p>
+                <h1 id="guessTitle">게스트의 가격을 추측하세요</h1>
+                <p id="guessSubtitle" class="page-subtitle">상품이 공개되었습니다. 10분 동안 정보를 확인할 수 있습니다.</p>
+              </div>
+              <div class="timer-card">
+                <span>남은 시간</span>
+                <strong id="timerDisplay">10:00</strong>
+              </div>
+            </div>
+
+            <div id="questionFlow">
+              <section id="publicInfoStage" class="panel question-card public-info-stage">
+                <div class="question-icon public">P</div>
+                <p class="step-label">STEP 1 · PUBLIC INFORMATION</p>
+                <h2>참가자 합의 공개 정보</h2>
+                <p>이번 라운드에서는 참가자들이 합의하여 한 번만 공개 정보를 확인합니다. 순위와 가격 중 하나를 선택하세요.</p>
+                <div class="field-grid field-grid-two">
+                  <label class="field">
+                    <span>확인할 정보</span>
+                    <select id="publicInfoType">
+                      <option value="rank">게스트 순위</option>
+                      <option value="price">게스트 가격</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>게스트 선택</span>
+                    <select id="publicGuestSelect"></select>
+                  </label>
+                </div>
+                <button class="primary-button full-width" id="askPublicButton" type="button">공개 정보 확인 <span>→</span></button>
+                <div id="publicResult" class="result-box hidden"></div>
+              </section>
+
+              <section id="privateInfoStage" class="hidden">
+                <div class="turn-banner">
+                  <span class="turn-dot"></span>
+                  <p><strong id="activeParticipantName">-</strong>님의 차례입니다</p>
+                  <small>비공개 정보를 각 참가자가 한 번씩 확인합니다.</small>
+                </div>
+
+                <section class="panel host-player-control">
+                  <div>
+                    <p class="step-label">HOST CONTROL · PRIVATE PLAYER</p>
+                    <h2>비공개 질문 참가자 선택</h2>
+                    <p>아직 질문하지 않은 참가자 중 누구에게 질문할지 임의로 선택하세요.</p>
+                  </div>
+                  <div class="host-player-actions">
+                    <label class="field">
+                      <span>현재 참가자</span>
+                      <select id="privateParticipantSelect"></select>
+                    </label>
+                    <button class="secondary-button" id="selectPrivateParticipantButton" type="button">참가자 지정</button>
+                  </div>
+                </section>
+
+                <section class="panel question-card private-info-card">
+                  <div class="question-icon private">V</div>
+                  <p class="step-label">STEP 2 · PRIVATE INFORMATION</p>
+                  <h2>게스트 정보 확인</h2>
+                  <p>선택한 게스트의 상품 가격 또는 순위를 확인합니다. 화면 공개 여부는 주최자가 결정합니다.</p>
+                  <div class="field-grid field-grid-two">
+                    <label class="field">
+                      <span>확인할 정보</span>
+                      <select id="privateInfoType">
+                        <option value="price">게스트 가격</option>
+                        <option value="rank">게스트 순위</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>게스트 선택</span>
+                      <select id="privateGuestSelect"></select>
+                    </label>
+                  </div>
+                  <button class="secondary-button full-width" id="askPrivateButton" type="button">비공개 정보 확인</button>
+                  <div id="privateResult" class="result-box private-result hidden"></div>
+                </section>
+
+                <div class="host-control">
+                  <div>
+                    <strong>주최자 제어</strong>
+                    <p>비공개 정보의 화면 공개 상태를 설정합니다.</p>
+                  </div>
+                  <button class="toggle-button" id="privateVisibilityButton" type="button" aria-pressed="false">
+                    <span></span> 비공개 정보 숨김
+                  </button>
+                </div>
+
+                <button class="primary-button full-width" id="nextParticipantButton" type="button" disabled>다음 참가자 선택 <span>→</span></button>
+              </section>
+            </div>
+
+            <div id="lastRoundNotice" class="panel final-round-notice hidden">
+              <p class="step-label">FINAL ROUND</p>
+              <h2>마지막 라운드입니다</h2>
+              <p>마지막 라운드에서는 공개 정보와 비공개 정보 확인을 진행하지 않습니다. 추측 시간이 끝나면 바로 가격을 제시하세요.</p>
+            </div>
+
+            <button class="skip-button" id="skipGuessButton" type="button">추측 단계 건너뛰기</button>
+          </div>
+
+          <div id="bidStage" class="stage">
+            <div class="stage-header">
+              <div>
+                <p class="eyebrow">BIDDING PHASE</p>
+                <h1>상품 가격을 제시하세요</h1>
+                <p class="page-subtitle">남은 총합 제한을 확인한 뒤 입력하세요.</p>
+              </div>
+            </div>
+
+            <div class="bid-layout">
+              <section class="panel bid-card">
+                <div class="bid-participant">
+                  <span id="bidParticipantIndex">01</span>
+                  <div>
+                    <p class="step-label">NOW BIDDING</p>
+                    <h2 id="bidParticipantName">-</h2>
+                  </div>
+                </div>
+                <div class="bid-limit-grid">
+                  <div><span>남은 총합</span><strong id="remainingLimit">-</strong></div>
+                </div>
+                <label class="field bid-field">
+                  <span>제시할 가격</span>
+                  <div class="currency-input">
+                    <span>₩</span>
+                    <input id="bidInput" type="number" min="1" step="1" placeholder="1">
+                  </div>
+                  <div class="unit-buttons" aria-label="금액 단위 추가 버튼">
+                    <button type="button" data-zeroes="2">백</button>
+                    <button type="button" data-zeroes="4">만</button>
+                    <button type="button" data-zeroes="8">억</button>
+                  </div>
+                </label>
+                <p id="bidError" class="error-message hidden"></p>
+                <button class="primary-button full-width" id="submitBidButton" type="button">가격 확정 <span>→</span></button>
+              </section>
+
+              <aside class="panel bid-help">
+                <p class="step-label">BIDDING RULES</p>
+                <h2>입찰 안내</h2>
+                <ul>
+                  <li>제시한 금액은 승점 획득과 무관하게 즉시 사용됩니다.</li>
+                  <li>남은 총합 제한을 초과할 수 없습니다.</li>
+                  <li>모든 참가자가 입찰하면 결과가 공개됩니다.</li>
+                </ul>
+              </aside>
+            </div>
+          </div>
+
+          <div id="resultStage" class="stage">
+            <div class="stage-header">
+              <div>
+                <p class="eyebrow">ROUND RESULT</p>
+                <h1 id="resultTitle">라운드 결과</h1>
+                <p id="resultSubtitle" class="page-subtitle"></p>
+              </div>
+            </div>
+
+            <div class="reveal-grid">
+              <section class="panel reveal-card guest-max-card">
+                <p class="step-label">HIGHEST GUEST PRICE</p>
+                <h2>게스트 최고가</h2>
+                <strong id="guestMaxReveal">-</strong>
+                <p>해당 게스트의 이름은 공개되지 않습니다.</p>
+              </section>
+              <section class="panel reveal-card">
+                <p class="step-label">ROUND WINNER</p>
+                <h2>이번 라운드 승자</h2>
+                <strong id="roundWinnerReveal">-</strong>
+                <p id="roundWinnerDetail"></p>
+              </section>
+            </div>
+
+            <section class="panel result-table-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="step-label">BID RESULTS</p>
+                  <h2>참가자 가격 공개</h2>
+                </div>
+              </div>
+              <div id="roundBidTable" class="table-wrap"></div>
+            </section>
+
+            <button class="primary-button full-width" id="nextRoundButton" type="button">다음 라운드 <span>→</span></button>
+          </div>
+
+          <div id="finalStage" class="stage">
+            <div class="final-hero">
+              <p class="eyebrow">FINAL RANKING</p>
+              <h1>최종 순위</h1>
+              <p>승점이 같다면 마지막으로 승점을 얻은 라운드가 뒤에 있을수록 높은 순위입니다.</p>
+            </div>
+            <section class="panel final-ranking-panel">
+              <div id="finalRanking"></div>
+            </section>
+            <div class="action-row">
+              <button class="secondary-button" id="playAgainButton" type="button">같은 설정으로 다시 하기</button>
+              <button class="primary-button" id="newGameButton" type="button">새 게임 만들기 <span>→</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="description" content="하우머치, 만국기, 도서문자판, 미스터리사인 중 원하는 게임을 선택해 시작하세요.">
+  <title>게임 라운지 — 오늘은 어떤 게임?</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f6f5f0;
+      --ink: #242820;
+      --muted: #777b70;
+      --line: #e6e5dc;
+      --card: #fffefa;
+      --green: #355b46;
+      --shadow: 0 18px 48px rgb(34 40 29 / 7%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgb(200 213 172 / 24%), transparent 34rem),
+        radial-gradient(ellipse at 92% 20%, rgb(240 220 181 / 24%), transparent 30rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; }
+
+    .page {
+      width: min(100% - 40px, 1120px);
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+
+    .topbar, .brand, .top-note, .card-top, .card-footer {
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar, .card-top, .card-footer { justify-content: space-between; }
+
+    .brand {
+      gap: 11px;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 13px;
+      background: var(--ink);
+      color: #f8f6ec;
+      font-family: Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .brand-name { font-size: 15px; font-weight: 800; letter-spacing: -.04em; }
+
+    .top-note {
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .online-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #71a36c;
+      box-shadow: 0 0 0 4px rgb(113 163 108 / 13%);
+    }
+
+    .hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 32px;
+      padding: 94px 0 48px;
+    }
+
+    .eyebrow {
+      margin: 0 0 18px;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .16em;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(42px, 7vw, 76px);
+      font-weight: 800;
+      letter-spacing: -.075em;
+      line-height: 1.08;
+    }
+
+    h1 em {
+      color: var(--green);
+      font-family: Georgia, "Batang", serif;
+      font-weight: 500;
+    }
+
+    .hero-copy {
+      max-width: 340px;
+      margin: 0 4px 8px 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -.03em;
+    }
+
+    .section-heading span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .game-card {
+      --accent: #527a5d;
+      --tint: #e8eee5;
+      position: relative;
+      display: flex;
+      min-height: 224px;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+      box-shadow: 0 8px 24px rgb(34 40 29 / 3%);
+      text-decoration: none;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-4px);
+      border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+      box-shadow: var(--shadow);
+    }
+
+    .game-card:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 65%, white);
+      outline-offset: 3px;
+    }
+
+    .game-card.flag { --accent: #4a78a6; --tint: #e7eef5; }
+    .game-card.books { --accent: #a56d38; --tint: #f4ecdf; }
+    .game-card.mystery { --accent: #6d7840; --tint: #edf0e3; }
+
+    .card-top { position: relative; z-index: 1; }
+
+    .game-number {
+      color: #9a9c92;
+      font-family: Georgia, serif;
+      font-size: 12px;
+      letter-spacing: .06em;
+    }
+
+    .game-icon {
+      display: grid;
+      width: 46px;
+      height: 46px;
+      place-items: center;
+      border-radius: 15px;
+      background: var(--tint);
+      color: var(--accent);
+      font-size: 23px;
+      font-weight: 800;
+    }
+
+    .game-card h3 {
+      position: relative;
+      z-index: 1;
+      margin: 22px 0 8px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -.055em;
+    }
+
+    .game-card p {
+      position: relative;
+      z-index: 1;
+      max-width: 370px;
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.75;
+    }
+
+    .card-footer {
+      position: relative;
+      z-index: 1;
+      margin-top: auto;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .card-footer span:last-child {
+      font-size: 18px;
+      transition: transform .18s ease;
+    }
+
+    .game-card:hover .card-footer span:last-child { transform: translateX(4px); }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 40px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: #92958b;
+      font-size: 11px;
+    }
+
+    @media (max-width: 640px) {
+      .page { width: min(100% - 32px, 480px); padding-top: 20px; }
+      .top-note { font-size: 0; }
+      .hero { display: block; padding: 74px 0 34px; }
+      .hero-copy { margin-top: 18px; font-size: 13px; }
+      .game-grid { grid-template-columns: 1fr; gap: 12px; }
+      .game-card { min-height: 210px; padding: 21px; }
+      .footer { flex-direction: column; gap: 6px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="게임 라운지 처음으로">
+        <span class="brand-mark" aria-hidden="true">g</span>
+        <span class="brand-name">게임 라운지</span>
+      </a>
+      <div class="top-note"><span class="online-dot" aria-hidden="true"></span>원하는 게임을 골라 시작해요</div>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">YOUR GAME NIGHT, YOUR CHOICE</p>
+        <h1 id="page-title">오늘은 어떤<br><em>게임을 할까요?</em></h1>
+      </div>
+      <p class="hero-copy">추리하고, 기억하고, 글자 속을 탐험해 보세요.<br>하고 싶은 게임을 선택하면 바로 시작할 수 있어요.</p>
+    </section>
+
+    <section aria-labelledby="games-title">
+      <div class="section-heading">
+        <h2 id="games-title">게임 선택</h2>
+        <span>총 4가지 게임</span>
+      </div>
+
+      <div class="game-grid">
+        <a class="game-card" href="howmuch/index.html">
+          <div class="card-top">
+            <span class="game-number">GAME 01</span>
+            <span class="game-icon" aria-hidden="true">₩</span>
+          </div>
+          <h3>하우머치</h3>
+          <p>게스트의 가치관을 읽고, 가격을 추리해 승점을 얻어 보세요.</p>
+          <div class="card-footer"><span>가격 추리 게임</span><span aria-hidden="true">→</span></div>
+        </a>
+
+        <a class="game-card flag" href="flag/flag.html">
+          <div class="card-top">
+            <span class="game-number">GAME 02</span>
+            <span class="game-icon" aria-hidden="true">⚑</span>
+          </div>
+          <h3>만국기</h3>
+          <p>깜빡이는 국기를 기억하고, 퀴즈 보드에서 정답을 찾아보세요.</p>
+          <div class="card-footer"><span>기억력 챌린지</span><span aria-hidden="true">→</span></div>
+        </a>
+
+        <a class="game-card books" href="bookwordle/index.html">
+          <div class="card-top">
+            <span class="game-number">GAME 03</span>
+            <span class="game-icon" aria-hidden="true">書</span>
+          </div>
+          <h3>도서문자판</h3>
+          <p>문자판에 숨어 있는 책 제목을 찾아 글자 길을 이어 보세요.</p>
+          <div class="card-footer"><span>단어 탐색 게임</span><span aria-hidden="true">→</span></div>
+        </a>
+
+        <a class="game-card mystery" href="mysterysign/index.html">
+          <div class="card-top">
+            <span class="game-number">GAME 04</span>
+            <span class="game-icon" aria-hidden="true">?</span>
+          </div>
+          <h3>미스터리사인</h3>
+          <p>숫자 사이에 숨겨진 규칙을 발견하고 미스터리 사인을 맞혀 보세요.</p>
+          <div class="card-footer"><span>규칙 추리 게임</span><span aria-hidden="true">→</span></div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>GAME LOUNGE</span>
+      <span>마음에 드는 게임을 골라 즐겨보세요.</span>
+    </footer>
+  </main>
+</body>
+</html>

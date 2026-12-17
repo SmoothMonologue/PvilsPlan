@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>미스터리 사인 — 숫자 사이의 규칙을 찾아라</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f4ef;
+      --card: #fffefa;
+      --ink: #20241f;
+      --muted: #777c73;
+      --line: #e6e5dc;
+      --green: #c8f169;
+      --green-dark: #47631c;
+      --orange: #f17e54;
+      --shadow: 0 20px 60px rgb(34 40 29 / 7%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 50% -20%, rgb(200 241 105 / 18%), transparent 48%),
+        var(--paper);
+      color: var(--ink);
+      font-family: Inter, Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .page {
+      width: min(100% - 40px, 920px);
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+
+    .topbar, .brand, .round-label, .timer, .hint-heading, .answer-row, .footer {
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar { justify-content: space-between; }
+
+    .brand { gap: 11px; font-size: 15px; font-weight: 800; letter-spacing: -.04em; }
+
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--ink);
+      color: var(--green);
+      font-size: 19px;
+      transform: rotate(-6deg);
+    }
+
+    .top-note {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    main { padding-top: 66px; }
+
+    .intro { margin-bottom: 30px; text-align: center; }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 13px;
+      color: var(--green-dark);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--orange);
+      content: "";
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(36px, 7vw, 58px);
+      font-weight: 850;
+      letter-spacing: -.075em;
+      line-height: 1.08;
+    }
+
+    .subtitle {
+      margin: 13px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .game-card {
+      overflow: hidden;
+      border: 1px solid rgb(32 36 31 / 5%);
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    .setup-panel { padding: 28px; }
+    .setup-title { margin: 0; font-size: 17px; font-weight: 800; }
+    .setup-description { margin: 8px 0 20px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .setup-label { display: block; margin-bottom: 9px; font-size: 12px; font-weight: 750; }
+    .setup-fields {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(130px, .7fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .round-select, .hint-interval-input {
+      width: 100%;
+      min-width: 0;
+      height: 52px;
+      padding: 0 14px;
+      border: 1px solid #dedfd5;
+      border-radius: 12px;
+      background: white;
+      color: var(--ink);
+    }
+    .start-button {
+      width: 100%;
+      height: 52px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--ink);
+      color: white;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 750;
+    }
+    .start-button:hover { background: #3a4434; }
+
+    .rule-reveal {
+      min-height: 390px;
+      padding: clamp(38px, 8vw, 64px) 28px;
+      text-align: center;
+    }
+    .rule-reveal[hidden] { display: none; }
+    .rule-reveal-title { margin: 0; font-size: clamp(26px, 5vw, 36px); letter-spacing: -.05em; }
+    .round-result { margin: 14px 0 0; color: var(--green-dark); font-size: 14px; font-weight: 750; }
+    .revealed-rule { max-width: 600px; margin: 22px auto; font-size: 17px; line-height: 1.8; }
+    .rule-countdown { margin: 26px 0 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 70px;
+      padding: 0 28px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .round-label { gap: 10px; font-size: 13px; font-weight: 750; }
+
+    .round-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green-dark);
+      box-shadow: 0 0 0 4px rgb(200 241 105 / 30%);
+    }
+
+    .timer {
+      gap: 8px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-icon { font-size: 14px; }
+
+    .timer-value {
+      min-width: 43px;
+      color: var(--ink);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -.04em;
+    }
+
+    .timer-caption { font-size: 11px; }
+
+    .card-body { padding: 34px 42px 38px; }
+
+    .problem-label {
+      margin: 0 0 19px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .equation {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(12px, 4vw, 34px);
+      min-height: 120px;
+      margin-bottom: 29px;
+    }
+
+    .number-tile {
+      display: grid;
+      width: clamp(84px, 18vw, 118px);
+      height: clamp(84px, 18vw, 118px);
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 21px;
+      background: #faf9f4;
+      font-size: clamp(31px, 7vw, 46px);
+      font-weight: 800;
+      letter-spacing: -.07em;
+    }
+
+    .mystery-sign {
+      display: grid;
+      width: clamp(57px, 12vw, 76px);
+      height: clamp(57px, 12vw, 76px);
+      place-items: center;
+      border-radius: 22px;
+      background: var(--green);
+      color: #29341b;
+      font-size: 35px;
+      font-weight: 850;
+      transform: rotate(-5deg);
+    }
+
+    .equals {
+      color: #a4a69e;
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .answer-mark {
+      color: var(--orange);
+      font-size: 42px;
+      font-weight: 800;
+    }
+
+    .hint-section {
+      padding: 20px 21px 18px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: #fcfbf7;
+    }
+
+    .hint-heading { justify-content: space-between; gap: 10px; margin-bottom: 15px; }
+
+    .hint-title { margin: 0; font-size: 13px; font-weight: 800; }
+
+    .hint-actions { display: flex; align-items: center; gap: 8px; }
+
+    .hint-count {
+      padding: 5px 9px;
+      border-radius: 20px;
+      background: #edeee7;
+      color: #666b60;
+      font-size: 11px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reveal-hint-button {
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: white;
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+    .reveal-hint-button:not(:disabled):hover { border-color: #b6d779; background: #f5f9eb; }
+    .reveal-hint-button:disabled { color: #a4a69e; cursor: not-allowed; }
+
+    .hint-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .hint-item {
+      min-height: 66px;
+      padding: 11px 12px;
+      border: 1px solid #eeede6;
+      border-radius: 12px;
+      background: white;
+    }
+
+    .hint-number {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--green-dark);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .07em;
+    }
+
+    .hint-text { color: #555a51; font-size: 12px; line-height: 1.45; }
+
+    .hidden-hint {
+      display: grid;
+      min-height: 66px;
+      place-items: center;
+      border: 1px dashed #dedfd5;
+      border-radius: 12px;
+      color: #a2a59a;
+      font-size: 12px;
+    }
+
+    .answer-form { margin-top: 22px; }
+
+    .answer-label {
+      display: block;
+      margin-bottom: 9px;
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .answer-row { gap: 10px; }
+
+    .answer-input {
+      min-width: 0;
+      height: 52px;
+      flex: 1;
+      padding: 0 16px;
+      border: 1px solid #dedfd5;
+      border-radius: 12px;
+      outline: none;
+      background: white;
+      color: var(--ink);
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    .answer-input::placeholder { color: #a4a69e; }
+
+    .answer-input:focus {
+      border-color: #9cc84b;
+      box-shadow: 0 0 0 3px rgb(200 241 105 / 30%);
+    }
+
+    .submit-button {
+      height: 52px;
+      padding: 0 22px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--ink);
+      color: white;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 750;
+      transition: background .2s, transform .2s;
+    }
+
+    .submit-button:not(:disabled):hover { background: #3a4434; transform: translateY(-1px); }
+    .submit-button:disabled { background: #c8c9c1; cursor: not-allowed; }
+
+    .feedback {
+      min-height: 22px;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .feedback.error { color: #bd5838; }
+    .feedback.success { color: var(--green-dark); }
+
+    .empty-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 17px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: #f3f5eb;
+      color: #5e6850;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .empty-note[hidden] { display: none; }
+    .empty-note strong { color: #39462a; }
+
+    .footer {
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 19px;
+      color: #8a8d84;
+      font-size: 11px;
+    }
+
+    .footer span:last-child { text-align: right; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    @media (max-width: 600px) {
+      .page { width: min(100% - 28px, 500px); padding-top: 19px; }
+      main { padding-top: 47px; }
+      .card-head { min-height: 62px; padding: 0 18px; }
+      .card-body { padding: 27px 17px 24px; }
+      .setup-panel { padding: 22px 18px; }
+      .setup-fields { grid-template-columns: 1fr; gap: 12px; }
+      .timer-caption { display: none; }
+      .hint-section { padding: 16px 13px 13px; }
+      .hint-list { gap: 6px; }
+      .hint-item, .hidden-hint { min-height: 61px; padding: 9px 8px; }
+      .hint-text { font-size: 11px; }
+      .submit-button { padding: 0 16px; }
+      .footer { align-items: flex-start; font-size: 10px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">?</span>
+        <span>미스터리 사인</span>
+      </div>
+      <span class="top-note">A little mystery, a lot of logic</span>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">숫자 사이의 규칙을 찾아라</p>
+        <h1 id="page-title">이 사인의 의미는?</h1>
+        <p class="subtitle">예시를 살펴보고 숨겨진 규칙을 추리해 보세요.<br>힌트는 설정한 간격마다 하나씩 공개됩니다.</p>
+      </section>
+
+      <section class="game-card" aria-label="미스터리 사인 게임">
+        <section class="setup-panel" id="setup-panel" aria-labelledby="setup-title" hidden>
+          <h2 class="setup-title" id="setup-title">게임 진행 방식</h2>
+          <p class="setup-description">시작 전에 진행할 라운드를 선택하세요.</p>
+          <div class="setup-fields">
+            <div>
+              <label class="setup-label" for="round-select">진행할 라운드</label>
+              <select class="round-select" id="round-select">
+                <option value="all">1라운드부터 마지막 라운드까지</option>
+              </select>
+            </div>
+            <div>
+              <label class="setup-label" for="hint-interval">다음 힌트 공개 간격 (초)</label>
+              <input class="hint-interval-input" id="hint-interval" type="number" min="1" max="3600" step="1" value="60">
+            </div>
+          </div>
+          <button class="start-button" id="start-button" type="button">게임 시작</button>
+          <p class="feedback" id="setup-feedback" role="status" aria-live="polite"></p>
+        </section>
+
+        <div id="game-play" hidden>
+        <div id="round-screen">
+        <div class="card-head">
+          <div class="round-label">
+            <span class="round-dot" aria-hidden="true"></span>
+            <span id="round-label">ROUND -- <span aria-hidden="true">/</span> --</span>
+          </div>
+          <div class="timer" aria-label="남은 시간">
+            <span class="timer-icon" aria-hidden="true">◷</span>
+            <span class="timer-value" id="timer">01:00</span>
+            <span class="timer-caption" id="timer-caption">다음 힌트까지</span>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <p class="problem-label">이 식에서 미스터리 사인은 무엇을 뜻할까요?</p>
+          <div class="equation" aria-label="첫 번째 숫자, 미스터리 사인, 두 번째 숫자, 정답">
+            <span class="number-tile" id="left-number">숫자 1</span>
+            <span class="mystery-sign" id="mystery-sign" aria-label="미스터리 사인">?</span>
+            <span class="number-tile" id="right-number">숫자 2</span>
+            <span class="equals" aria-hidden="true">=</span>
+            <span class="answer-mark" aria-hidden="true">?</span>
+          </div>
+
+          <section class="hint-section" aria-labelledby="hint-title">
+            <div class="hint-heading">
+              <h2 class="hint-title" id="hint-title">예시 힌트</h2>
+              <div class="hint-actions">
+                <span class="hint-count" id="hint-count">0 / 10 공개</span>
+                <button class="reveal-hint-button" id="reveal-hint-button" type="button" disabled>다음 힌트 공개</button>
+              </div>
+            </div>
+            <ol class="hint-list" id="hint-list" aria-live="polite">
+              <li class="hidden-hint">문제 데이터 대기 중</li>
+              <li class="hidden-hint">문제 데이터 대기 중</li>
+              <li class="hidden-hint">문제 데이터 대기 중</li>
+            </ol>
+          </section>
+
+          <form class="answer-form" id="answer-form">
+            <label class="answer-label" for="answer-input">정답 입력</label>
+            <div class="answer-row">
+              <input class="answer-input" id="answer-input" name="answer" type="text" autocomplete="off" placeholder="규칙을 추리해 답을 입력하세요" disabled>
+              <button class="submit-button" id="submit-button" type="submit" disabled>정답 확인</button>
+            </div>
+            <p class="feedback" id="feedback" role="status" aria-live="polite">문제 데이터가 준비되면 게임이 시작됩니다.</p>
+          </form>
+
+          <div class="empty-note" id="empty-note">
+            <span aria-hidden="true">✳</span>
+            <span><strong>게임 준비 중</strong> — 라운드 수와 문제, 규칙, 예시 힌트를 추가하면 타이머와 게임 진행이 활성화됩니다.</span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>정답을 맞히거나 마지막 힌트 공개 후 추리 시간이 끝나면 다음 라운드로 이동합니다.</span>
+        <span>힌트는 처음 3개가 공개됩니다.</span>
+      </footer>
+        </div>
+        <section class="rule-reveal" id="rule-reveal" aria-labelledby="rule-reveal-title" hidden>
+          <p class="eyebrow">라운드 규칙 공개</p>
+          <h2 class="rule-reveal-title" id="rule-reveal-title"></h2>
+          <p class="round-result" id="round-result"></p>
+          <p class="revealed-rule" id="revealed-rule"></p>
+          <p class="rule-countdown" id="rule-countdown" role="status" aria-live="polite"></p>
+        </section>
+        </div>
+    </main>
+  </div>
+
+  <script>
+    // Add each puzzle here. Every round needs 10 hints and one answer.
+    const ROUNDS = [
+      {
+        left: "3",
+        right: "8",
+        sign: "?",
+        answer: "13",
+        rule: "두 수 중 큰 수에 두 수의 차를 더합니다.",
+        hints: [
+          "2 ? 5 = 8",
+          "9 ? 4 = 14",
+          "6 ? 8 = 10",
+          "3 ? 7 = 11",
+          "10 ? 6 = 14",
+          "12 ? 5 = 19",
+          "4 ? 11 = 18",
+          "8 ? 3 = 13",
+          "15 ? 9 = 21",
+          "7 ? 13 = 19"
+        ]
+      },
+      {
+        left: "16",
+        right: "9",
+        sign: "?",
+        answer: "257",
+        rule: "두 수의 합과 차를 차례로 이어 붙입니다. 차는 큰 수에서 작은 수를 뺀 값입니다.",
+        hints: [
+          "1 ? 4 = 53",
+          "4 ? 9 = 135",
+          "9 ? 25 = 3416",
+          "16 ? 36 = 5220",
+          "25 ? 49 = 7424",
+          "17 ? 11 = 286",
+          "63 ? 25 = 8838",
+          "28 ? 16 = 4412",
+          "51 ? 37 = 8814",
+          "74 ? 29 = 10345"
+        ]
+      },
+      {
+        left: "8",
+        right: "10",
+        sign: "?",
+        answer: "3",
+        rule: "두 수에 포함된 숫자 모양의 동그라미(구멍) 개수를 모두 셉니다.",
+        hints: [
+          "8 ? 1 = 2",
+          "60 ? 1 = 2",
+          "19 ? 3 = 1",
+          "88 ? 1 = 4",
+          "80 ? 5 = 3",
+          "26 ? 1 = 1",
+          "90 ? 7 = 2",
+          "68 ? 2 = 3",
+          "99 ? 10 = 3",
+          "108 ? 7 = 3"
+        ]
+      },
+      {
+        left: "52",
+        right: "89",
+        sign: "?",
+        answer: "21518191",
+        rule: "두 수를 이어 쓴 뒤, 나타나는 숫자를 작은 순서대로 '숫자와 개수'로 이어 붙입니다.",
+        hints: [
+          "21 ? 12 = 1222",
+          "3 ? 33 = 33",
+          "51 ? 12 = 122151",
+          "10 ? 12 = 011221",
+          "41 ? 11 = 1341",
+          "2 ? 20 = 0122",
+          "7 ? 77 = 73",
+          "123 ? 31 = 122132",
+          "88 ? 98 = 8391",
+          "70 ? 25 = 01215171"
+        ]
+      },
+      {
+        left: "16",
+        right: "24",
+        sign: "?",
+        answer: "8",
+        rule: "두 수의 최대공약수를 구합니다.",
+        hints: [
+          "2 ? 3 = 1",
+          "5 ? 7 = 1",
+          "9 ? 16 = 1",
+          "15 ? 22 = 1",
+          "14 ? 20 = 2",
+          "27 ? 45 = 9",
+          "32 ? 40 = 8",
+          "25 ? 40 = 5",
+          "42 ? 56 = 14",
+          "44 ? 88 = 44"
+        ]
+      },
+      {
+        left: "27",
+        right: "2",
+        sign: "?",
+        answer: "8",
+        rule: "두 수 사이에 있는 소수의 개수를 셉니다. 양 끝 수는 포함하지 않습니다.",
+        hints: [
+          "9 ? 2 = 3",
+          "13 ? 3 = 3",
+          "15 ? 3 = 4",
+          "20 ? 5 = 5",
+          "30 ? 10 = 6",
+          "18 ? 2 = 6",
+          "25 ? 11 = 4",
+          "40 ? 20 = 4",
+          "50 ? 30 = 5",
+          "22 ? 2 = 7"
+        ]
+      },
+      {
+        left: "12",
+        right: "7",
+        sign: "?",
+        answer: "22",
+        rule: "첫 번째 수에 3을 곱한 뒤, 두 번째 수에 2를 곱한 값을 뺍니다.",
+        hints: [
+          "4 ? 3 = 6",
+          "7 ? 5 = 11",
+          "9 ? 8 = 11",
+          "10 ? 6 = 18",
+          "11 ? 7 = 19",
+          "13 ? 9 = 21",
+          "15 ? 10 = 25",
+          "16 ? 12 = 24",
+          "18 ? 13 = 28",
+          "20 ? 14 = 32"
+        ]
+      },
+      {
+        left: "225",
+        right: "625",
+        sign: "?",
+        answer: "6",
+        rule: "두 수를 각각 한글 수사로 바꾸고, 표기에 포함된 동그라미(초성 ㅇ) 개수를 합합니다.",
+        hints: [
+          "2 ? 5 = 2",
+          "4 ? 6 = 1",
+          "20 ? 25 = 3",
+          "36 ? 42 = 2",
+          "50 ? 60 = 2",
+          "74 ? 89 = 0",
+          "101 ? 108 = 1",
+          "123 ? 456 = 3",
+          "70 ? 82 = 1",
+          "90 ? 100 = 0"
+        ]
+      }
+    ];
+
+    const INITIAL_HINTS = 3;
+    const MAX_HINTS = 10;
+    const HINT_INTERVAL_SECONDS = 60;
+    const RULE_REVEAL_SECONDS = 10;
+
+    const elements = {
+      round: document.getElementById("round-label"),
+      timer: document.getElementById("timer"),
+      timerCaption: document.getElementById("timer-caption"),
+      roundScreen: document.getElementById("round-screen"),
+      ruleReveal: document.getElementById("rule-reveal"),
+      ruleRevealTitle: document.getElementById("rule-reveal-title"),
+      roundResult: document.getElementById("round-result"),
+      revealedRule: document.getElementById("revealed-rule"),
+      ruleCountdown: document.getElementById("rule-countdown"),
+      setup: document.getElementById("setup-panel"),
+      setupFeedback: document.getElementById("setup-feedback"),
+      gamePlay: document.getElementById("game-play"),
+      roundSelect: document.getElementById("round-select"),
+      hintInterval: document.getElementById("hint-interval"),
+      startButton: document.getElementById("start-button"),
+      left: document.getElementById("left-number"),
+      right: document.getElementById("right-number"),
+      sign: document.getElementById("mystery-sign"),
+      hintCount: document.getElementById("hint-count"),
+      revealHintButton: document.getElementById("reveal-hint-button"),
+      hintList: document.getElementById("hint-list"),
+      form: document.getElementById("answer-form"),
+      input: document.getElementById("answer-input"),
+      submit: document.getElementById("submit-button"),
+      feedback: document.getElementById("feedback"),
+      emptyNote: document.getElementById("empty-note")
+    };
+
+    let roundIndex = 0;
+    let roundQueue = [];
+    let queuePosition = 0;
+    let isFullGame = false;
+    let hintIntervalSeconds = HINT_INTERVAL_SECONDS;
+    let visibleHints = 0;
+    let secondsLeft = HINT_INTERVAL_SECONDS;
+    let timerId = null;
+    let ruleRevealTimerId = null;
+    let ruleRevealSecondsLeft = RULE_REVEAL_SECONDS;
+    let roundLocked = false;
+
+    function renderHints(round) {
+      elements.hintList.replaceChildren();
+
+      for (let index = 0; index < MAX_HINTS; index += 1) {
+        const item = document.createElement("li");
+        if (index < visibleHints) {
+          item.className = "hint-item";
+          const number = document.createElement("span");
+          number.className = "hint-number";
+          number.textContent = `HINT ${String(index + 1).padStart(2, "0")}`;
+          const text = document.createElement("span");
+          text.className = "hint-text";
+          text.textContent = round.hints[index];
+          item.append(number, text);
+        } else {
+          item.className = "hidden-hint";
+          item.textContent = "잠긴 힌트";
+          item.setAttribute("aria-label", `힌트 ${index + 1}, 아직 공개되지 않음`);
+        }
+        elements.hintList.append(item);
+      }
+
+      elements.hintCount.textContent = `${visibleHints} / ${MAX_HINTS} 공개`;
+      elements.revealHintButton.disabled = roundLocked || visibleHints >= MAX_HINTS;
+      elements.timerCaption.textContent = visibleHints >= MAX_HINTS ? "마지막 추리 시간" : "다음 힌트까지";
+    }
+
+    function updateTimer() {
+      const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+      const seconds = String(secondsLeft % 60).padStart(2, "0");
+      elements.timer.textContent = `${minutes}:${seconds}`;
+    }
+
+    function stopTimer() {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      secondsLeft = hintIntervalSeconds;
+      updateTimer();
+      timerId = window.setInterval(() => {
+        secondsLeft -= 1;
+        updateTimer();
+        if (secondsLeft <= 0) {
+          if (visibleHints >= MAX_HINTS) {
+            endRound("마지막 추리 시간이 끝났습니다.");
+          } else {
+            revealHint();
+          }
+        }
+      }, 1000);
+    }
+
+    function updateRuleCountdown() {
+      elements.ruleCountdown.textContent = `다음 화면으로 ${ruleRevealSecondsLeft}초 후 이동합니다.`;
+    }
+
+    function finishRuleReveal() {
+      ruleRevealTimerId = null;
+      queuePosition += 1;
+      if (queuePosition < roundQueue.length) {
+        roundIndex = roundQueue[queuePosition];
+        elements.ruleReveal.hidden = true;
+        elements.roundScreen.hidden = false;
+        loadRound();
+      } else {
+        elements.roundResult.textContent = isFullGame
+          ? "모든 라운드가 끝났습니다."
+          : "선택한 라운드가 끝났습니다.";
+        elements.ruleCountdown.textContent = "";
+      }
+    }
+
+    function showRoundRule(message) {
+      elements.roundScreen.hidden = true;
+      elements.ruleReveal.hidden = false;
+      elements.ruleRevealTitle.textContent = `ROUND ${roundIndex + 1} 규칙`;
+      elements.roundResult.textContent = message;
+      elements.revealedRule.textContent = ROUNDS[roundIndex].rule;
+      ruleRevealSecondsLeft = RULE_REVEAL_SECONDS;
+      updateRuleCountdown();
+      ruleRevealTimerId = window.setInterval(() => {
+        ruleRevealSecondsLeft -= 1;
+        if (ruleRevealSecondsLeft <= 0) {
+          window.clearInterval(ruleRevealTimerId);
+          finishRuleReveal();
+        } else {
+          updateRuleCountdown();
+        }
+      }, 1000);
+    }
+
+    function endRound(message) {
+      if (roundLocked) return;
+      roundLocked = true;
+      stopTimer();
+      elements.input.disabled = true;
+      elements.submit.disabled = true;
+      elements.revealHintButton.disabled = true;
+      elements.feedback.className = "feedback success";
+      elements.feedback.textContent = message;
+      showRoundRule(message);
+    }
+
+    function revealHint() {
+      if (roundLocked || visibleHints >= MAX_HINTS) return;
+      visibleHints += 1;
+      renderHints(ROUNDS[roundIndex]);
+      startTimer();
+    }
+
+    function loadRound() {
+      const round = ROUNDS[roundIndex];
+      elements.ruleReveal.hidden = true;
+      elements.roundScreen.hidden = false;
+      roundLocked = false;
+      visibleHints = INITIAL_HINTS;
+      elements.round.textContent = `ROUND ${roundIndex + 1} / ${ROUNDS.length}`;
+      elements.left.textContent = round.left;
+      elements.right.textContent = round.right;
+      elements.sign.textContent = round.sign || "?";
+      elements.input.value = "";
+      elements.input.disabled = false;
+      elements.submit.disabled = false;
+      elements.feedback.className = "feedback";
+      elements.feedback.textContent = "";
+      elements.emptyNote.hidden = true;
+      renderHints(round);
+      startTimer();
+      elements.input.focus();
+    }
+
+    function startGame() {
+      const selectedRound = elements.roundSelect.value;
+      const interval = Number(elements.hintInterval.value);
+      isFullGame = selectedRound === "all";
+      const selectedIndex = Number(selectedRound);
+      const hasValidSelection = isFullGame
+        ? ROUNDS.length > 0
+        : selectedRound.trim() !== "" && Number.isInteger(selectedIndex) && selectedIndex >= 0 && selectedIndex < ROUNDS.length;
+
+      if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
+        elements.setupFeedback.className = "feedback error";
+        elements.setupFeedback.textContent = "힌트 공개 간격은 1초에서 3600초 사이의 정수로 입력해 주세요.";
+        return;
+      }
+
+      if (!hasValidSelection) {
+        elements.setupFeedback.className = "feedback error";
+        elements.setupFeedback.textContent = "진행할 라운드를 선택해 주세요.";
+        return;
+      }
+
+      hintIntervalSeconds = interval;
+      roundQueue = selectedRound === "all"
+        ? ROUNDS.map((_, index) => index)
+        : [selectedIndex];
+
+      elements.setupFeedback.textContent = "";
+      queuePosition = 0;
+      roundIndex = roundQueue[queuePosition];
+      elements.setup.hidden = true;
+      elements.gamePlay.hidden = false;
+      loadRound();
+    }
+
+    elements.startButton.addEventListener("click", startGame);
+    elements.revealHintButton.addEventListener("click", revealHint);
+
+    elements.form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (roundLocked || !elements.input.value.trim()) return;
+
+      const answer = elements.input.value.trim();
+      if (answer.localeCompare(String(ROUNDS[roundIndex].answer).trim(), undefined, { sensitivity: "base" }) === 0) {
+        endRound("정답입니다.");
+      } else {
+        elements.feedback.className = "feedback error";
+        elements.feedback.textContent = "아쉽지만 정답이 아닙니다. 규칙을 다시 생각해 보세요.";
+      }
+    });
+
+    if (ROUNDS.length > 0) {
+      ROUNDS.forEach((round, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = `${index + 1}라운드만 진행`;
+        elements.roundSelect.append(option);
+      });
+      elements.setup.hidden = false;
+      elements.gamePlay.hidden = true;
+    } else {
+      elements.setup.hidden = true;
+      elements.gamePlay.hidden = false;
+      renderHints({ hints: [] });
+    }
+  </script>
+</body>
+</html>
