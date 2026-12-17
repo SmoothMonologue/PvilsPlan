@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2ea">
+  <title>도서문자판</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f2ea;
+      --card: #fffdf8;
+      --ink: #252b25;
+      --muted: #73796f;
+      --green: #355b46;
+      --green-dark: #294735;
+      --line: #e7e4da;
+      --gold: #d7a94b;
+      --shadow: 0 18px 50px rgba(48, 57, 43, .08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 10% 0%, rgba(216, 207, 176, .24), transparent 34rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    button { font: inherit; }
+
+    .page {
+      width: min(100% - 40px, 1040px);
+      margin: 0 auto;
+      padding: 28px 0 56px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 60px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: inherit;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -.04em;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--green);
+      color: #fffdf8;
+      font-family: Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .top-note {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .intro {
+      max-width: 610px;
+      margin: 0 auto 34px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Batang", serif;
+      font-size: clamp(38px, 7vw, 58px);
+      font-weight: 700;
+      letter-spacing: -.07em;
+      line-height: 1.12;
+    }
+
+    .description {
+      margin: 17px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      width: min(100%, 700px);
+      margin: 0 auto;
+    }
+
+    .mode-card {
+      position: relative;
+      display: flex;
+      min-height: 238px;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 26px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-4px);
+      border-color: #b7c5b8;
+      box-shadow: 0 22px 54px rgba(48, 57, 43, .12);
+    }
+
+    .mode-card:focus-visible, .tile:focus-visible, .action:focus-visible,
+    .mode-switch button:focus-visible, .back-button:focus-visible {
+      outline: 3px solid #d5ab58;
+      outline-offset: 3px;
+    }
+
+    .card-icon {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      margin-bottom: 23px;
+      border-radius: 15px;
+      background: #edf2eb;
+      color: var(--green);
+      font-size: 22px;
+    }
+
+    .mode-card.actual .card-icon { background: #f5eddb; color: #98722b; }
+    .card-kicker { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .card-title { margin-top: 5px; font-size: 20px; font-weight: 800; letter-spacing: -.04em; }
+    .card-copy { max-width: 240px; margin: 9px 0 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .card-arrow { position: absolute; right: 24px; bottom: 23px; color: var(--green); font-size: 20px; }
+
+    .game {
+      display: none;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      align-items: start;
+      gap: 22px;
+    }
+
+    .game.visible { display: grid; }
+
+    .board-panel, .side-panel {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    .board-panel { padding: clamp(18px, 4vw, 34px); }
+    .side-panel { padding: 24px; }
+
+    .game-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .back-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      gap: 3px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f6f4ee;
+    }
+
+    .mode-switch button {
+      padding: 8px 11px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .mode-switch button[aria-pressed="true"] { background: white; color: var(--green); box-shadow: 0 1px 4px #202a2015; }
+    .puzzle-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 18px;
+    }
+
+    .puzzle-picker[hidden] { display: none; }
+    .picker-label { margin-right: 3px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .puzzle-option {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fffefa;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .puzzle-option[aria-pressed="true"] { border-color: #b7c5b8; background: #edf2eb; color: var(--green); }
+    .puzzle-title { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.05em; }
+    .puzzle-subtitle { margin: 7px 0 20px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+    .answer-box {
+      display: flex;
+      min-height: 60px;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-bottom: 18px;
+      padding: 12px;
+      border: 1px dashed #c9cfc5;
+      border-radius: 14px;
+      background: #faf9f4;
+    }
+
+    .answer-placeholder { color: #a4a89e; font-size: 13px; }
+    .answer-letter { color: var(--green-dark); font-size: 20px; font-weight: 800; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(var(--board-size, 5), minmax(0, 1fr));
+      gap: clamp(4px, 1vw, 8px);
+      width: min(100%, 430px);
+      margin: 0 auto;
+    }
+
+    .tile {
+      display: grid;
+      aspect-ratio: 1;
+      place-items: center;
+      padding: 0;
+      border: 1px solid #e9e5d9;
+      border-radius: 13px;
+      background: #fffefa;
+      box-shadow: 0 3px 0 #e9e5d9;
+      color: #30382f;
+      cursor: pointer;
+      font-size: clamp(18px, 4vw, 25px);
+      font-weight: 750;
+      transition: transform .12s ease, background .12s ease, color .12s ease;
+    }
+
+    .tile:not(:disabled):hover { transform: translateY(-2px); border-color: #b8c6b8; }
+    .tile.found { border-color: #d7bc7a; background: #f8efd9; box-shadow: 0 3px 0 #e8d8ae; color: #705320; }
+    .tile.selected { border-color: var(--green); background: var(--green); box-shadow: 0 3px 0 var(--green-dark); color: white; }
+    .tile.out-of-reach { color: #a4a89e; }
+    .tile:disabled { cursor: default; opacity: .48; }
+
+    .board-help { margin: 16px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+
+    .side-label { margin: 0 0 11px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+    .side-title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.04em; }
+    .side-copy { margin: 9px 0 20px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+
+    .actions { display: grid; gap: 9px; }
+    .action {
+      min-height: 45px;
+      padding: 0 15px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fffefa;
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .action.primary { border-color: var(--green); background: var(--green); color: white; }
+    .action.primary:hover { background: var(--green-dark); }
+    .action:disabled { cursor: not-allowed; opacity: .48; }
+    .status { min-height: 23px; margin: 15px 0 0; color: var(--green); font-size: 13px; font-weight: 700; line-height: 1.6; }
+    .status.error { color: #a14e3e; }
+
+    .actual-progress { margin-top: 20px; }
+    .actual-progress[hidden] { display: none; }
+    .progress-heading { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 12px; font-weight: 800; }
+    .progress-controls { display: flex; align-items: center; gap: 10px; }
+    .progress-count { color: var(--green); }
+    .book-visibility { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; font-size: 11px; font-weight: 700; }
+    .book-visibility input { margin: 0; accent-color: var(--green); }
+    .book-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .book-list[hidden] { display: none; }
+    .book-list li { display: flex; min-width: 0; align-items: center; gap: 5px; padding: 7px 6px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-size: 11px; }
+    .book-list li.found { border-color: #d7bc7a; background: #f8efd9; color: #705320; }
+    .book-check { flex: 0 0 auto; color: #a4a89e; font-weight: 800; }
+    .book-list li.found .book-check { color: var(--green); }
+
+    .actual-note {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .footer {
+      margin-top: 48px;
+      color: #999b91;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    @media (max-width: 760px) {
+      .topbar { margin-bottom: 42px; }
+      .game { grid-template-columns: 1fr; }
+      .side-panel { padding: 20px; }
+      .side-copy { margin-bottom: 14px; }
+      .actions { grid-template-columns: 1fr 1fr; }
+      .actions .primary { grid-column: 1 / -1; grid-row: 1; }
+      .actual-note { margin-top: 14px; }
+    }
+
+    @media (max-width: 520px) {
+      .page { width: min(100% - 28px, 480px); padding-top: 18px; }
+      .topbar { margin-bottom: 38px; }
+      .top-note { max-width: 135px; text-align: right; }
+      .intro { margin-bottom: 25px; }
+      .description { font-size: 14px; }
+      .mode-grid { grid-template-columns: 1fr; gap: 12px; }
+      .mode-card { min-height: 195px; padding: 21px; }
+      .card-icon { margin-bottom: 16px; }
+      .game-heading { align-items: flex-start; flex-direction: column-reverse; }
+      .mode-switch { align-self: stretch; }
+      .mode-switch button { flex: 1; }
+      .board-panel { padding: 18px 14px 20px; }
+      .side-panel { padding: 18px; }
+      .tile { border-radius: 10px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="brand" href="#" id="home-link" aria-label="도서문자판 처음으로">
+        <span class="brand-mark" aria-hidden="true">ㄱ</span>
+        <span>도서문자판</span>
+      </a>
+      <span class="top-note">칸 속 글자를 찾아 책 제목을 완성해 보세요</span>
+    </header>
+
+    <section id="home">
+      <div class="intro">
+        <p class="eyebrow">A little word game</p>
+        <h1>글자 속에서<br>책을 찾아요</h1>
+        <p class="description">문자판에 흩어진 글자를 차례로 골라<br>숨겨진 도서 이름을 완성해 보세요.</p>
+      </div>
+      <div class="mode-grid" aria-label="게임 유형 선택">
+        <button class="mode-card example" type="button" data-start="example">
+          <span class="card-icon" aria-hidden="true">✦</span>
+          <span class="card-kicker">먼저 가볍게 풀어보기</span>
+          <span class="card-title">예시 문제</span>
+          <span class="card-copy">게임 방법을 익힐 수 있는 연습 문제예요.</span>
+          <span class="card-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="mode-card actual" type="button" data-start="actual">
+          <span class="card-icon" aria-hidden="true">▤</span>
+          <span class="card-kicker">도전할 준비가 되었다면</span>
+          <span class="card-title">실제 문제</span>
+          <span class="card-copy">11권의 도서 이름을 하나의 문자판에서 찾아보세요.</span>
+          <span class="card-arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="game" id="game" aria-label="문자판 게임">
+      <div class="board-panel">
+        <div class="game-heading">
+          <button class="back-button" id="back-button" type="button"><span aria-hidden="true">←</span> 문제 선택</button>
+          <div class="mode-switch" role="group" aria-label="문제 유형">
+            <button type="button" data-mode="example" aria-pressed="true">예시 문제</button>
+            <button type="button" data-mode="actual" aria-pressed="false">실제 문제</button>
+          </div>
+        </div>
+        <div class="puzzle-picker" id="puzzle-picker" role="group" aria-label="예시 문제 선택">
+          <span class="picker-label">문제 선택</span>
+          <button class="puzzle-option" type="button" data-puzzle="ant" aria-pressed="true">예시 1 · 2글자</button>
+          <button class="puzzle-option" type="button" data-puzzle="old-man" aria-pressed="false">예시 2 · 5글자</button>
+        </div>
+        <h2 class="puzzle-title" id="puzzle-title">예시 문제 1</h2>
+        <p class="puzzle-subtitle" id="puzzle-subtitle">글자를 순서대로 눌러 도서 이름을 만들어 보세요.</p>
+        <div class="answer-box" id="answer-box" aria-label="선택한 글자" aria-live="polite">
+          <span class="answer-placeholder">선택한 글자가 여기에 표시돼요</span>
+        </div>
+        <div class="board" id="board" aria-label="5 곱하기 5 글자 문자판"></div>
+        <p class="board-help" id="board-help">글자를 누른 순서대로 답이 만들어집니다.</p>
+      </div>
+      <aside class="side-panel">
+        <p class="side-label">HOW TO PLAY</p>
+        <h3 class="side-title" id="side-title">글자를 골라 보세요</h3>
+        <p class="side-copy" id="side-copy">문자판에서 필요한 글자를 하나씩 선택하세요. 선택한 글자를 다시 누르면 취소할 수 있어요.</p>
+        <div class="actions">
+          <button class="action primary" id="check-button" type="button">정답 확인</button>
+          <button class="action" id="undo-button" type="button">한 글자 지우기</button>
+          <button class="action" id="reset-button" type="button">다시 시작</button>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+        <section class="actual-progress" id="actual-progress" aria-label="찾을 도서 진행 상황" hidden>
+          <div class="progress-heading">
+            <span>찾을 도서</span>
+            <div class="progress-controls">
+              <span class="progress-count" id="progress-count">0/11</span>
+              <label class="book-visibility">
+                <input id="book-list-visibility" type="checkbox" aria-controls="book-list">
+                <span>목록 공개</span>
+              </label>
+            </div>
+          </div>
+          <ul class="book-list" id="book-list"></ul>
+          <p class="actual-note">가로·세로·대각선으로 이어진 글자를 찾아 선택하세요.</p>
+        </section>
+      </aside>
+    </section>
+
+    <footer class="footer">도서문자판 · 책 제목을 찾는 작은 모험</footer>
+  </main>
+
+  <script>
+    const examplePuzzles = {
+      ant: {
+        answer: "개미",
+        letters: [
+          "책", "숲", "달", "별", "길",
+          "노", "개", "미", "꽃", "밤",
+          "물", "산", "강", "꿈", "빛",
+          "바", "집", "문", "새", "봄",
+          "라", "원", "노", "을", "바"
+        ]
+      },
+      "old-man": {
+        answer: "노인과바다",
+        letters: [
+          "노", "책", "숲", "달", "별",
+          "길", "인", "문", "꽃", "밤",
+          "물", "산", "과", "꿈", "빛",
+          "바", "집", "새", "바", "봄",
+          "라", "원", "노", "을", "다"
+        ]
+      }
+    };
+    const actualBooks = [
+      { id: "dopamine", answer: "도파민네이션", row: 0, col: 5, rowStep: 0, colStep: -1 },
+      { id: "red", answer: "빨강의자서전", row: 1, col: 0, rowStep: 0, colStep: 1 },
+      { id: "meditations", answer: "명상록", row: 5, col: 0, rowStep: 1, colStep: 1 },
+      { id: "ubermensch", answer: "위버맨쉬", row: 0, col: 7, rowStep: 1, colStep: 0 },
+      { id: "stranger", answer: "이방인", row: 5, col: 1, rowStep: 1, colStep: 1 },
+      { id: "illusion", answer: "나라는착각", row: 2, col: 5, rowStep: 0, colStep: -1 },
+      { id: "art-of-love", answer: "사랑의기술", row: 3, col: 0, rowStep: 0, colStep: 1 },
+      { id: "crowd", answer: "군중심리", row: 0, col: 8, rowStep: 1, colStep: 0 },
+      { id: "faust", answer: "파우스트", row: 0, col: 9, rowStep: 1, colStep: 0 },
+      { id: "guns-germs", answer: "총균쇠", row: 5, col: 2, rowStep: 1, colStep: 1 },
+      { id: "animal-farm", answer: "동물농장", row: 5, col: 3, rowStep: 1, colStep: 1 }
+    ];
+    const actualBoardSize = 10;
+    const fillerLetters = Array.from("가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토포호구누두루무부수우주추쿠투푸후");
+    let fillerSeed = 2026;
+    const actualLetters = Array.from({ length: actualBoardSize * actualBoardSize }, () => {
+      fillerSeed = (Math.imul(fillerSeed, 1664525) + 1013904223) >>> 0;
+      return fillerLetters[fillerSeed % fillerLetters.length];
+    });
+
+    actualBooks.forEach((book) => {
+      Array.from(book.answer).forEach((letter, offset) => {
+        const row = book.row + book.rowStep * offset;
+        const col = book.col + book.colStep * offset;
+        actualLetters[row * actualBoardSize + col] = letter;
+      });
+    });
+
+    const selected = [];
+    const foundPaths = new Map();
+    let mode = "example";
+    let puzzleId = "ant";
+
+    const home = document.querySelector("#home");
+    const game = document.querySelector("#game");
+    const board = document.querySelector("#board");
+    const answerBox = document.querySelector("#answer-box");
+    const puzzlePicker = document.querySelector("#puzzle-picker");
+    const actualProgress = document.querySelector("#actual-progress");
+    const progressCount = document.querySelector("#progress-count");
+    const bookList = document.querySelector("#book-list");
+    const bookListVisibility = document.querySelector("#book-list-visibility");
+    const puzzleTitle = document.querySelector("#puzzle-title");
+    const puzzleSubtitle = document.querySelector("#puzzle-subtitle");
+    const boardHelp = document.querySelector("#board-help");
+    const sideTitle = document.querySelector("#side-title");
+    const sideCopy = document.querySelector("#side-copy");
+    const status = document.querySelector("#status");
+    const checkButton = document.querySelector("#check-button");
+    const undoButton = document.querySelector("#undo-button");
+    const resetButton = document.querySelector("#reset-button");
+
+    function areAdjacent(firstIndex, secondIndex) {
+      const boardSize = mode === "example" ? 5 : actualBoardSize;
+      const rowDistance = Math.abs(Math.floor(firstIndex / boardSize) - Math.floor(secondIndex / boardSize));
+      const columnDistance = Math.abs((firstIndex % boardSize) - (secondIndex % boardSize));
+      return Math.max(rowDistance, columnDistance) === 1;
+    }
+
+    function render() {
+      const isExample = mode === "example";
+      const puzzle = isExample ? examplePuzzles[puzzleId] : null;
+      const boardSize = isExample ? 5 : actualBoardSize;
+      const letters = puzzle ? puzzle.letters : actualLetters;
+      const foundTiles = new Set(Array.from(foundPaths.values()).flat());
+      board.replaceChildren();
+      board.style.setProperty("--board-size", boardSize);
+      board.setAttribute("aria-label", `${boardSize} 곱하기 ${boardSize} 글자 문자판`);
+
+      letters.forEach((letter, index) => {
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "tile";
+        tile.textContent = letter;
+        const row = Math.floor(index / boardSize) + 1;
+        const col = index % boardSize + 1;
+        tile.setAttribute("aria-label", `${row}행 ${col}열, ${letter}`);
+        const selectedIndex = selected.indexOf(index);
+        if (foundTiles.has(index)) tile.classList.add("found");
+        if (selectedIndex !== -1) {
+          tile.classList.add("selected");
+          tile.setAttribute("aria-label", `${row}행 ${col}열, ${letter}, 선택 ${selectedIndex + 1}번째`);
+        } else if (isExample && selected.length > 0 && !areAdjacent(selected[selected.length - 1], index)) {
+          tile.classList.add("out-of-reach");
+          tile.setAttribute("aria-label", `${row}행 ${col}열, ${letter}, 마지막 선택 칸과 연결되지 않음`);
+        }
+        tile.addEventListener("click", () => toggleTile(index));
+        board.append(tile);
+      });
+
+      answerBox.replaceChildren();
+      if (selected.length === 0) {
+        const placeholder = document.createElement("span");
+        placeholder.className = "answer-placeholder";
+        placeholder.textContent = isExample ? "선택한 글자가 여기에 표시돼요" : "찾을 글자를 순서대로 선택하세요";
+        answerBox.append(placeholder);
+      } else {
+        selected.forEach((index) => {
+          const letter = document.createElement("span");
+          letter.className = "answer-letter";
+          letter.textContent = letters[index];
+          answerBox.append(letter);
+        });
+      }
+
+      puzzlePicker.hidden = !isExample;
+      actualProgress.hidden = isExample;
+      puzzleTitle.textContent = isExample ? `예시 문제 ${puzzleId === "ant" ? "1" : "2"}` : "실제 문제";
+      puzzleSubtitle.textContent = isExample
+        ? `${puzzle.answer.length}글자 도서 이름을 찾아보세요. 이웃한 칸을 이어서 선택하세요.`
+        : "한 문자판에 숨겨진 11권의 도서 이름을 모두 찾아보세요.";
+      boardHelp.textContent = isExample
+        ? "다음 글자는 가로·세로·대각선으로 붙어 있는 칸에서 골라 주세요."
+        : "글자를 순서대로 선택하세요. 정답은 가로·세로·대각선 방향으로 이어져 있어요.";
+      sideTitle.textContent = isExample
+        ? "글자를 골라 보세요"
+        : foundPaths.size === actualBooks.length ? "모든 책을 찾았어요!" : "문자판에서 책을 찾아보세요";
+      sideCopy.textContent = isExample
+        ? "첫 글자를 고른 뒤 가로·세로·대각선으로 닿은 칸을 이어서 선택하세요. 선택한 칸을 다시 누르면 그 뒤의 경로가 지워져요."
+        : bookListVisibility.checked
+          ? "찾을 도서 목록을 참고해 글자를 이어 보세요. 정답을 찾으면 목록에 표시됩니다."
+          : "도서 목록과 진행도는 비공개예요. 문자판에서 글자를 이어 정답을 찾아보세요.";
+      progressCount.textContent = bookListVisibility.checked ? `${foundPaths.size}/${actualBooks.length}` : "?";
+      bookList.replaceChildren();
+      actualBooks.forEach((book) => {
+        const item = document.createElement("li");
+        const check = document.createElement("span");
+        const name = document.createElement("span");
+        const isFound = foundPaths.has(book.id);
+        item.classList.toggle("found", isFound);
+        check.className = "book-check";
+        check.textContent = isFound ? "✓" : "○";
+        name.textContent = book.answer;
+        item.append(check, name);
+        bookList.append(item);
+      });
+      bookList.hidden = !bookListVisibility.checked;
+      checkButton.disabled = selected.length === 0;
+      undoButton.disabled = selected.length === 0;
+      resetButton.disabled = selected.length === 0 && (isExample || foundPaths.size === 0);
+      document.querySelectorAll("[data-puzzle]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.puzzle === puzzleId));
+      });
+      document.querySelectorAll("[data-mode]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+      });
+    }
+
+    function reverseText(text) {
+      return Array.from(text).reverse().join("");
+    }
+
+    function toggleTile(index) {
+      const existing = selected.indexOf(index);
+      if (existing !== -1) {
+        selected.splice(existing);
+      } else {
+        const lastSelected = selected[selected.length - 1];
+        if (lastSelected !== undefined && !areAdjacent(lastSelected, index)) {
+          status.textContent = "다음 글자는 가로·세로·대각선으로 이어진 칸에서 선택해 주세요.";
+          status.classList.add("error");
+          return;
+        }
+        selected.push(index);
+      }
+      status.textContent = "";
+      status.classList.remove("error");
+      render();
+    }
+
+    function checkAnswer() {
+      const puzzle = mode === "example" ? examplePuzzles[puzzleId] : null;
+      const letters = puzzle ? puzzle.letters : actualLetters;
+      const answer = selected.map((index) => letters[index]).join("");
+
+      if (puzzle) {
+        if (answer === puzzle.answer || reverseText(answer) === puzzle.answer) {
+          status.textContent = `정답이에요! 도서 이름은 ‘${puzzle.answer}’입니다.`;
+          status.classList.remove("error");
+          sideTitle.textContent = "멋지게 찾았어요!";
+        } else {
+          status.textContent = "아직 정답이 아니에요. 글자를 다시 살펴보세요.";
+          status.classList.add("error");
+        }
+        return;
+      }
+
+      const book = actualBooks.find((item) => item.answer === answer || item.answer === reverseText(answer));
+      if (!book) {
+        status.textContent = "목록에 있는 도서 이름이 아니에요. 글자 순서를 확인해 보세요.";
+        status.classList.add("error");
+        return;
+      }
+      if (foundPaths.has(book.id)) {
+        status.textContent = `‘${book.answer}’은(는) 이미 찾았어요.`;
+        status.classList.remove("error");
+        return;
+      }
+
+      foundPaths.set(book.id, [...selected]);
+      selected.length = 0;
+      status.classList.remove("error");
+      render();
+      status.textContent = foundPaths.size === actualBooks.length
+        ? bookListVisibility.checked ? "완성! 11권의 도서를 모두 찾았어요." : "완성! 모든 도서를 찾았어요."
+        : `‘${book.answer}’을(를) 찾았어요! ${bookListVisibility.checked ? `${foundPaths.size}/${actualBooks.length}` : "?"}`;
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      selected.length = 0;
+      status.textContent = "";
+      status.classList.remove("error");
+      render();
+    }
+
+    function showGame(nextMode) {
+      setMode(nextMode);
+      home.hidden = true;
+      game.classList.add("visible");
+    }
+
+    document.querySelectorAll("[data-start]").forEach((button) => {
+      button.addEventListener("click", () => showGame(button.dataset.start));
+    });
+
+    document.querySelectorAll("[data-mode]").forEach((button) => {
+      button.addEventListener("click", () => setMode(button.dataset.mode));
+    });
+
+    document.querySelectorAll("[data-puzzle]").forEach((button) => {
+      button.addEventListener("click", () => {
+        puzzleId = button.dataset.puzzle;
+        selected.length = 0;
+        status.textContent = "";
+        status.classList.remove("error");
+        sideTitle.textContent = "글자를 골라 보세요";
+        render();
+      });
+    });
+
+    bookListVisibility.addEventListener("change", () => {
+      bookList.hidden = !bookListVisibility.checked;
+      progressCount.textContent = bookListVisibility.checked ? `${foundPaths.size}/${actualBooks.length}` : "?";
+      if (mode === "actual") {
+        sideCopy.textContent = bookListVisibility.checked
+          ? "찾을 도서 목록을 참고해 글자를 이어 보세요. 정답을 찾으면 목록에 표시됩니다."
+          : "도서 목록을 비공개로 설정했습니다. 문자판에서 글자를 이어 정답을 찾아보세요.";
+      }
+    });
+
+    document.querySelector("#back-button").addEventListener("click", () => {
+      game.classList.remove("visible");
+      home.hidden = false;
+      selected.length = 0;
+      status.textContent = "";
+      status.classList.remove("error");
+    });
+
+    document.querySelector("#home-link").addEventListener("click", (event) => {
+      event.preventDefault();
+      game.classList.remove("visible");
+      home.hidden = false;
+      selected.length = 0;
+      status.textContent = "";
+      status.classList.remove("error");
+    });
+
+    checkButton.addEventListener("click", checkAnswer);
+
+    undoButton.addEventListener("click", () => {
+      selected.pop();
+      status.textContent = "";
+      status.classList.remove("error");
+      render();
+    });
+
+    resetButton.addEventListener("click", () => {
+      selected.length = 0;
+      if (mode === "actual") foundPaths.clear();
+      status.textContent = "";
+      status.classList.remove("error");
+      sideTitle.textContent = "글자를 골라 보세요";
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
