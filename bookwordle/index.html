@@ -110,7 +110,7 @@
 
     .mode-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
       width: min(100%, 700px);
       margin: 0 auto;
@@ -406,9 +406,16 @@
         </button>
         <button class="mode-card actual" type="button" data-start="actual">
           <span class="card-icon" aria-hidden="true">▤</span>
-          <span class="card-kicker">도전할 준비가 되었다면</span>
-          <span class="card-title">실제 문제</span>
-          <span class="card-copy">11권의 도서 이름을 하나의 문자판에서 찾아보세요.</span>
+          <span class="card-kicker">글자가 이웃한 칸에 있어요</span>
+          <span class="card-title">이지 모드</span>
+          <span class="card-copy">연결된 글자를 따라 숨겨진 도서 이름을 찾아보세요.</span>
+          <span class="card-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="mode-card actual" type="button" data-start="hard">
+          <span class="card-icon" aria-hidden="true">▦</span>
+          <span class="card-kicker">글자가 문자판 곳곳에 흩어져 있어요</span>
+          <span class="card-title">하드 모드</span>
+          <span class="card-copy">칸의 위치와 상관없이 글자를 찾아 순서대로 선택하세요.</span>
           <span class="card-arrow" aria-hidden="true">↗</span>
         </button>
       </div>
@@ -418,9 +425,10 @@
       <div class="board-panel">
         <div class="game-heading">
           <button class="back-button" id="back-button" type="button"><span aria-hidden="true">←</span> 문제 선택</button>
-          <div class="mode-switch" role="group" aria-label="문제 유형">
+          <div class="mode-switch" role="group" aria-label="게임 모드">
             <button type="button" data-mode="example" aria-pressed="true">예시 문제</button>
-            <button type="button" data-mode="actual" aria-pressed="false">실제 문제</button>
+            <button type="button" data-mode="actual" aria-pressed="false">이지 모드</button>
+            <button type="button" data-mode="hard" aria-pressed="false">하드 모드</button>
           </div>
         </div>
         <div class="puzzle-picker" id="puzzle-picker" role="group" aria-label="예시 문제 선택">
@@ -518,8 +526,63 @@
       });
     });
 
+    function areGridIndicesAdjacent(firstIndex, secondIndex) {
+      const rowDistance = Math.abs(Math.floor(firstIndex / actualBoardSize) - Math.floor(secondIndex / actualBoardSize));
+      const columnDistance = Math.abs((firstIndex % actualBoardSize) - (secondIndex % actualBoardSize));
+      return Math.max(rowDistance, columnDistance) === 1;
+    }
+
+    function createHardLetters() {
+      let seed = 9137;
+      const random = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      const letters = Array(actualBoardSize * actualBoardSize).fill("");
+      const occupied = new Set();
+      const targetCells = [];
+
+      actualBooks.forEach((book) => {
+        const bookCells = [];
+        Array.from(book.answer).forEach((letter) => {
+          const candidates = Array.from({ length: letters.length }, (_, index) => index)
+            .filter((index) => !occupied.has(index) && !bookCells.some((cell) => areGridIndicesAdjacent(cell, index)));
+          if (candidates.length === 0) throw new Error(`하드 모드 문자를 배치할 공간이 부족합니다: ${book.answer}`);
+
+          const rankedCandidates = candidates.map((index) => ({
+            index,
+            distance: targetCells.length === 0
+              ? actualBoardSize
+              : Math.min(...targetCells.map((cell) => Math.max(
+                Math.abs(Math.floor(cell / actualBoardSize) - Math.floor(index / actualBoardSize)),
+                Math.abs((cell % actualBoardSize) - (index % actualBoardSize))
+              ))),
+            tieBreaker: random()
+          }));
+          rankedCandidates.sort((first, second) => second.distance - first.distance || second.tieBreaker - first.tieBreaker);
+
+          const index = rankedCandidates[0].index;
+          letters[index] = letter;
+          occupied.add(index);
+          targetCells.push(index);
+          bookCells.push(index);
+        });
+      });
+
+      letters.forEach((letter, index) => {
+        if (letter) return;
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        letters[index] = fillerLetters[seed % fillerLetters.length];
+      });
+      return letters;
+    }
+
+    const hardLetters = createHardLetters();
     const selected = [];
-    const foundPaths = new Map();
+    const foundPathsByMode = {
+      actual: new Map(),
+      hard: new Map()
+    };
     let mode = "example";
     let puzzleId = "ant";
 
@@ -549,11 +612,17 @@
       return Math.max(rowDistance, columnDistance) === 1;
     }
 
+    function getFoundPaths() {
+      return foundPathsByMode[mode === "hard" ? "hard" : "actual"];
+    }
+
     function render() {
       const isExample = mode === "example";
+      const isHard = mode === "hard";
       const puzzle = isExample ? examplePuzzles[puzzleId] : null;
       const boardSize = isExample ? 5 : actualBoardSize;
-      const letters = puzzle ? puzzle.letters : actualLetters;
+      const letters = puzzle ? puzzle.letters : isHard ? hardLetters : actualLetters;
+      const foundPaths = isExample ? new Map() : getFoundPaths();
       const foundTiles = new Set(Array.from(foundPaths.values()).flat());
       board.replaceChildren();
       board.style.setProperty("--board-size", boardSize);
@@ -597,21 +666,31 @@
 
       puzzlePicker.hidden = !isExample;
       actualProgress.hidden = isExample;
-      puzzleTitle.textContent = isExample ? `예시 문제 ${puzzleId === "ant" ? "1" : "2"}` : "실제 문제";
+      puzzleTitle.textContent = isExample
+        ? `예시 문제 ${puzzleId === "ant" ? "1" : "2"}`
+        : isHard ? "하드 모드" : "이지 모드";
       puzzleSubtitle.textContent = isExample
         ? `${puzzle.answer.length}글자 도서 이름을 찾아보세요. 이웃한 칸을 이어서 선택하세요.`
-        : "한 문자판에 숨겨진 11권의 도서 이름을 모두 찾아보세요.";
+        : isHard
+          ? "도서 이름이 문자판 곳곳에 흩어져 있어요. 글자를 찾아보세요."
+          : "한 문자판에 숨겨진 도서 이름을 찾아보세요.";
       boardHelp.textContent = isExample
         ? "다음 글자는 가로·세로·대각선으로 붙어 있는 칸에서 골라 주세요."
-        : "글자를 순서대로 선택하세요. 정답은 가로·세로·대각선 방향으로 이어져 있어요.";
+        : isHard
+          ? "글자를 순서대로 고르되, 칸이 서로 이어져 있지 않아도 됩니다."
+          : "글자를 순서대로 선택하세요. 정답은 가로·세로·대각선 방향으로 이어져 있어요.";
       sideTitle.textContent = isExample
         ? "글자를 골라 보세요"
-        : foundPaths.size === actualBooks.length ? "모든 책을 찾았어요!" : "문자판에서 책을 찾아보세요";
+        : foundPaths.size === actualBooks.length && bookListVisibility.checked
+          ? "모든 책을 찾았어요!"
+          : "문자판에서 책을 찾아보세요";
       sideCopy.textContent = isExample
         ? "첫 글자를 고른 뒤 가로·세로·대각선으로 닿은 칸을 이어서 선택하세요. 선택한 칸을 다시 누르면 그 뒤의 경로가 지워져요."
         : bookListVisibility.checked
-          ? "찾을 도서 목록을 참고해 글자를 이어 보세요. 정답을 찾으면 목록에 표시됩니다."
-          : "도서 목록과 진행도는 비공개예요. 문자판에서 글자를 이어 정답을 찾아보세요.";
+          ? isHard
+            ? "찾을 도서 목록을 참고해 문자판 곳곳에 흩어진 글자를 순서대로 선택하세요."
+            : "찾을 도서 목록을 참고해 글자를 이어 보세요. 정답을 찾으면 목록에 표시됩니다."
+          : "도서 목록과 진행도는 비공개예요. 문자판에서 글자를 찾아 정답을 찾아보세요.";
       progressCount.textContent = bookListVisibility.checked ? `${foundPaths.size}/${actualBooks.length}` : "?";
       bookList.replaceChildren();
       actualBooks.forEach((book) => {
@@ -648,7 +727,7 @@
         selected.splice(existing);
       } else {
         const lastSelected = selected[selected.length - 1];
-        if (lastSelected !== undefined && !areAdjacent(lastSelected, index)) {
+        if (mode !== "hard" && lastSelected !== undefined && !areAdjacent(lastSelected, index)) {
           status.textContent = "다음 글자는 가로·세로·대각선으로 이어진 칸에서 선택해 주세요.";
           status.classList.add("error");
           return;
@@ -662,7 +741,8 @@
 
     function checkAnswer() {
       const puzzle = mode === "example" ? examplePuzzles[puzzleId] : null;
-      const letters = puzzle ? puzzle.letters : actualLetters;
+      const letters = puzzle ? puzzle.letters : mode === "hard" ? hardLetters : actualLetters;
+      const foundPaths = getFoundPaths();
       const answer = selected.map((index) => letters[index]).join("");
 
       if (puzzle) {
@@ -693,8 +773,8 @@
       selected.length = 0;
       status.classList.remove("error");
       render();
-      status.textContent = foundPaths.size === actualBooks.length
-        ? bookListVisibility.checked ? "완성! 11권의 도서를 모두 찾았어요." : "완성! 모든 도서를 찾았어요."
+      status.textContent = foundPaths.size === actualBooks.length && bookListVisibility.checked
+        ? `완성! ${actualBooks.length}권의 도서를 모두 찾았어요.`
         : `‘${book.answer}’을(를) 찾았어요! ${bookListVisibility.checked ? `${foundPaths.size}/${actualBooks.length}` : "?"}`;
     }
 
@@ -733,11 +813,14 @@
 
     bookListVisibility.addEventListener("change", () => {
       bookList.hidden = !bookListVisibility.checked;
+      const foundPaths = getFoundPaths();
       progressCount.textContent = bookListVisibility.checked ? `${foundPaths.size}/${actualBooks.length}` : "?";
-      if (mode === "actual") {
+      if (mode !== "example") {
         sideCopy.textContent = bookListVisibility.checked
-          ? "찾을 도서 목록을 참고해 글자를 이어 보세요. 정답을 찾으면 목록에 표시됩니다."
-          : "도서 목록을 비공개로 설정했습니다. 문자판에서 글자를 이어 정답을 찾아보세요.";
+          ? mode === "hard"
+            ? "찾을 도서 목록을 참고해 문자판 곳곳에 흩어진 글자를 순서대로 선택하세요."
+            : "찾을 도서 목록을 참고해 글자를 이어 보세요. 정답을 찾으면 목록에 표시됩니다."
+          : "도서 목록을 비공개로 설정했습니다. 문자판에서 글자를 찾아 정답을 찾아보세요.";
       }
     });
 
@@ -769,7 +852,7 @@
 
     resetButton.addEventListener("click", () => {
       selected.length = 0;
-      if (mode === "actual") foundPaths.clear();
+      if (mode !== "example") getFoundPaths().clear();
       status.textContent = "";
       status.classList.remove("error");
       sideTitle.textContent = "글자를 골라 보세요";
