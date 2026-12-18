@@ -69,11 +69,11 @@ function validateCounts(counts) {
     counts.participantCount > 8 ||
     counts.roundCount < 1 ||
     counts.roundCount > 10 ||
-    counts.totalLimit < 1 ||
+    counts.totalLimit < 0 ||
     counts.guessTime < 1 ||
     counts.guessTime > 60
   ) {
-    showToast("인원은 2~8명, 라운드는 1~10개, 추측 시간은 1~60분, 총합 제한은 1원 이상이어야 합니다.");
+    showToast("인원은 2~8명, 라운드는 1~10개, 추측 시간은 1~60분, 총합 제한은 0원 이상이어야 합니다.");
     return false;
   }
   return true;
@@ -107,12 +107,18 @@ function buildConfiguration() {
     </article>
   `).join("");
 
+  const defaultProducts = [
+    "한 학기 대학 등록금",
+    "원하는 스타와의 1시간 만남",
+    "당신이 받아 마땅한 월급",
+    "3년 만의 휴가, 9박 10일 비용"
+  ];
   const roundCards = Array.from({ length: counts.roundCount }, (_, roundIndex) => `
     <article class="round-card">
       <h4>라운드 ${roundIndex + 1}</h4>
       <label class="field">
         <span>상품 이름</span>
-        <input class="product-name" data-round="${roundIndex}" type="text" maxlength="30" placeholder="상품 이름">
+        <input class="product-name" data-round="${roundIndex}" type="text" maxlength="30" value="${escapeHtml(defaultProducts[roundIndex] || `상품 ${roundIndex + 1}`)}" placeholder="상품 이름">
       </label>
       <label class="field">
         <span>이 라운드 승점</span>
@@ -199,6 +205,7 @@ function collectConfiguration() {
     roundCount: counts.roundCount,
     totalLimit: counts.totalLimit,
     guessTime: counts.guessTime,
+    lastRoundInfoEnabled: $("#lastRoundInfoEnabled").checked,
     guests,
     participants,
     rounds
@@ -271,6 +278,8 @@ function beginRound() {
   state.privateVisible = false;
   state.timerSeconds = state.config.guessTime * 60;
 
+  $$(".game-content .stage").forEach((stage) => stage.classList.remove("active"));
+  $("#guessStage").classList.add("active");
   showView("gameView");
   renderRoundChrome();
   renderGuessStage();
@@ -315,14 +324,16 @@ function renderRoundChrome() {
 
 function renderGuessStage() {
   const round = state.rounds[state.currentRoundIndex];
-  const isFinalRound = state.currentRoundIndex === state.config.roundCount - 1;
+  const isFinalRoundWithoutInfo =
+    state.currentRoundIndex === state.config.roundCount - 1 &&
+    !state.config.lastRoundInfoEnabled;
   $("#guessTitle").textContent = round.product;
   $("#guessSubtitle").textContent = `상품이 공개되었습니다. ${state.config.guessTime}분 동안 게스트들의 가격을 추측하고 정보를 확인하세요.`;
-  $("#questionFlow").classList.toggle("hidden", isFinalRound);
-  $("#lastRoundNotice").classList.toggle("hidden", !isFinalRound);
-  $("#skipGuessButton").textContent = isFinalRound ? "가격 제시 단계로 이동" : "추측 단계 건너뛰기";
+  $("#questionFlow").classList.toggle("hidden", isFinalRoundWithoutInfo);
+  $("#lastRoundNotice").classList.toggle("hidden", !isFinalRoundWithoutInfo);
+  $("#skipGuessButton").textContent = isFinalRoundWithoutInfo ? "가격 제시 단계로 이동" : "추측 단계 건너뛰기";
 
-  if (!isFinalRound) {
+  if (!isFinalRoundWithoutInfo) {
     const options = state.config.guests
       .map((name, index) => `<option value="${index}">${escapeHtml(name)}</option>`)
       .join("");
@@ -494,13 +505,19 @@ function renderBidTurn() {
   const participantName = state.config.participants[participantId];
   const round = state.rounds[state.currentRoundIndex];
   const spent = getParticipantSpent(participantId);
-  const remaining = state.config.totalLimit - spent;
+  const remaining = state.config.totalLimit === 0
+    ? null
+    : state.config.totalLimit - spent;
 
   $("#bidParticipantIndex").textContent = String(state.currentBidIndex + 1).padStart(2, "0");
   $("#bidParticipantName").textContent = participantName;
-  $("#remainingLimit").textContent = formatMoney(remaining);
+  $("#remainingLimit").textContent = remaining === null ? "제한 없음" : formatMoney(remaining);
   $("#bidInput").value = "";
-  $("#bidInput").max = remaining;
+  if (remaining === null) {
+    $("#bidInput").removeAttribute("max");
+  } else {
+    $("#bidInput").max = remaining;
+  }
   $("#bidError").classList.add("hidden");
   $("#bidInput").focus();
 }
@@ -517,7 +534,9 @@ function submitBid() {
   const round = state.rounds[state.currentRoundIndex];
   const amount = Number($("#bidInput").value);
   const spent = getParticipantSpent(participantId);
-  const remaining = state.config.totalLimit - spent;
+  const remaining = state.config.totalLimit === 0
+    ? null
+    : state.config.totalLimit - spent;
   const error = $("#bidError");
 
   if (!Number.isFinite(amount) || amount < 1) {
@@ -525,7 +544,7 @@ function submitBid() {
     error.classList.remove("hidden");
     return;
   }
-  if (amount > remaining) {
+  if (remaining !== null && amount > remaining) {
     error.textContent = `남은 총합 제한은 ${formatMoney(remaining)}입니다.`;
     error.classList.remove("hidden");
     return;
@@ -645,11 +664,26 @@ function advanceRound() {
 }
 
 function showFinalRanking() {
+  const participantSpending = state.config.participants.map((_, id) =>
+    state.rounds.reduce(
+      (sum, round) => sum + (round.bids?.find((bid) => bid.participantId === id)?.amount || 0),
+      0
+    )
+  );
+  const lowestSpending = Math.min(...participantSpending);
+  const savingsBonusEnabled = state.config.totalLimit === 0;
+  $("#finalRankingDescription").textContent = savingsBonusEnabled
+    ? "총 승점이 같다면 마지막으로 승점을 얻은 라운드가 뒤에 있을수록 높은 순위입니다. 사용 총액 최저 동률 참가자 모두에게 1.5점 보너스를 반영했습니다."
+    : "승점이 같다면 마지막으로 승점을 얻은 라운드가 뒤에 있을수록 높은 순위입니다.";
+
   const ranking = state.config.participants
     .map((name, id) => ({
       id,
       name,
-      score: state.scores[id],
+      spending: participantSpending[id],
+      bonus: savingsBonusEnabled && participantSpending[id] === lowestSpending ? 1.5 : 0,
+      score: state.scores[id] +
+        (savingsBonusEnabled && participantSpending[id] === lowestSpending ? 1.5 : 0),
       lastScoreRound: state.lastScoreRound[id]
     }))
     .sort((a, b) => b.score - a.score || b.lastScoreRound - a.lastScoreRound || a.id - b.id);
@@ -659,9 +693,9 @@ function showFinalRanking() {
       <span class="rank-number">${index + 1}</span>
       <div class="rank-name">
         <strong>${escapeHtml(participant.name)}</strong>
-        <span>${participant.lastScoreRound >= 0 ? `${participant.lastScoreRound + 1}라운드에서 마지막 승점 획득` : "승점 없음"}</span>
+        <span>사용 총액 ${formatMoney(participant.spending)}${participant.bonus ? " · 절약 보너스 +1.5점" : ""}</span>
       </div>
-      <span class="rank-score">${participant.score}점</span>
+      <span class="rank-score">${formatPoints(participant.score)}점</span>
     </div>
   `).join("");
 
@@ -670,6 +704,10 @@ function showFinalRanking() {
   $("#resultStage").classList.remove("active");
   $("#finalStage").classList.add("active");
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function formatPoints(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 function resetGame() {
