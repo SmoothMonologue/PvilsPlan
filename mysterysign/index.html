@@ -71,6 +71,22 @@
       text-transform: uppercase;
     }
 
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .home-link {
+      color: var(--green-dark);
+      font-size: 12px;
+      font-weight: 800;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .home-link:hover { text-decoration: underline; }
+
     main { padding-top: 66px; }
 
     .intro { margin-bottom: 30px; text-align: center; }
@@ -428,6 +444,8 @@
     @media (max-width: 600px) {
       .page { width: min(100% - 28px, 500px); padding-top: 19px; }
       main { padding-top: 47px; }
+      .top-note { display: none; }
+      .home-link { font-size: 11px; }
       .card-head { min-height: 62px; padding: 0 18px; }
       .card-body { padding: 27px 17px 24px; }
       .setup-panel { padding: 22px 18px; }
@@ -453,7 +471,10 @@
         <span class="brand-mark" aria-hidden="true">?</span>
         <span>미스터리 사인</span>
       </div>
-      <span class="top-note">A little mystery, a lot of logic</span>
+      <div class="topbar-actions">
+        <span class="top-note">A little mystery, a lot of logic</span>
+        <a class="home-link" href="../index.html">← 게임 선택</a>
+      </div>
     </header>
 
     <main>
