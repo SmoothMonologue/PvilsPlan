@@ -562,16 +562,16 @@
       {
         id: "hard-1",
         books: [
+          { id: "contradiction", answer: "모순" },
+          { id: "chunhyang", answer: "춘향전" },
           { id: "dopamine", answer: "도파민네이션" },
           { id: "red", answer: "빨강의자서전" },
           { id: "art-of-love", answer: "사랑의기술" },
-          { id: "animal-farm", answer: "동물농장" },
-          { id: "romeo-juliet", answer: "로미오와줄리엣" },
           { id: "joseon-annals", answer: "조선왕조실록" },
-          { id: "chunhyang", answer: "춘향전" },
-          { id: "lord-of-rings", answer: "반지의제왕" },
-          { id: "contradiction", answer: "모순" },
-          { id: "sherlock-holmes", answer: "셜록홈즈" }
+          { id: "mans-search-for-meaning", answer: "죽음의수용소에서" },
+          { id: "no-longer-human", answer: "인간실격" },
+          { id: "psychology-of-money", answer: "돈의심리학" },
+          { id: "prince-legacy", answer: "군주론" }
         ]
       },
       {
@@ -579,14 +579,16 @@
         books: [
           { id: "ubermensch", answer: "위버맨쉬" },
           { id: "stranger", answer: "이방인" },
-          { id: "faust", answer: "파우스트" },
           { id: "guns-germs", answer: "총균쇠" },
           { id: "midsummer", answer: "한여름밤의꿈" },
-          { id: "three-kingdoms", answer: "삼국지" },
           { id: "hong-gildong", answer: "홍길동전" },
-          { id: "harry-potter", answer: "해리포터" },
           { id: "siddhartha", answer: "싯다르타" },
-          { id: "little-prince", answer: "어린왕자" }
+          { id: "little-prince", answer: "어린왕자" },
+          { id: "sapiens", answer: "사피엔스" },
+          { id: "cosmos", answer: "코스모스" },
+          { id: "courage-to-be-disliked", answer: "미움받을용기" },
+          { id: "vegetarian", answer: "채식주의자" },
+          { id: "selfish-gene", answer: "이기적유전자" }
         ]
       }
     ];
@@ -613,48 +615,62 @@
     }
 
     function createScatteredLetters(books, boardSize, initialSeed) {
-      let seed = initialSeed;
-      const random = () => {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        return seed / 4294967296;
-      };
-      const letters = Array(boardSize * boardSize).fill("");
-      const occupied = new Set();
-      const targetCells = [];
+      const placementOrder = books.slice().sort((first, second) =>
+        Array.from(second.answer).length - Array.from(first.answer).length
+      );
 
-      books.forEach((book) => {
-        const bookCells = [];
-        Array.from(book.answer).forEach((letter) => {
-          const candidates = Array.from({ length: letters.length }, (_, index) => index)
-            .filter((index) => !occupied.has(index) && !bookCells.some((cell) => areGridIndicesAdjacent(cell, index, boardSize)));
-          if (candidates.length === 0) throw new Error(`흩어진 문자판을 만들 공간이 부족합니다: ${book.answer}`);
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        let seed = (initialSeed + Math.imul(attempt, 2654435761)) >>> 0;
+        const random = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        const letters = Array(boardSize * boardSize).fill("");
+        const occupied = new Set();
+        const targetCells = [];
+        let failed = false;
 
-          const rankedCandidates = candidates.map((index) => ({
-            index,
-            distance: targetCells.length === 0
-              ? boardSize
-              : Math.min(...targetCells.map((cell) => Math.max(
-                Math.abs(Math.floor(cell / boardSize) - Math.floor(index / boardSize)),
-                Math.abs((cell % boardSize) - (index % boardSize))
-              ))),
-            tieBreaker: random()
-          }));
-          rankedCandidates.sort((first, second) => second.distance - first.distance || second.tieBreaker - first.tieBreaker);
+        for (const book of placementOrder) {
+          const bookCells = [];
+          for (const letter of Array.from(book.answer)) {
+            const candidates = Array.from({ length: letters.length }, (_, index) => index)
+              .filter((index) => !occupied.has(index) && !bookCells.some((cell) => areGridIndicesAdjacent(cell, index, boardSize)));
+            if (candidates.length === 0) {
+              failed = true;
+              break;
+            }
 
-          const index = rankedCandidates[0].index;
-          letters[index] = letter;
-          occupied.add(index);
-          targetCells.push(index);
-          bookCells.push(index);
+            const rankedCandidates = candidates.map((index) => ({
+              index,
+              distance: targetCells.length === 0
+                ? boardSize
+                : Math.min(...targetCells.map((cell) => Math.max(
+                  Math.abs(Math.floor(cell / boardSize) - Math.floor(index / boardSize)),
+                  Math.abs((cell % boardSize) - (index % boardSize))
+                ))),
+              tieBreaker: random()
+            }));
+            rankedCandidates.sort((first, second) => second.distance - first.distance || second.tieBreaker - first.tieBreaker);
+
+            const index = rankedCandidates[0].index;
+            letters[index] = letter;
+            occupied.add(index);
+            targetCells.push(index);
+            bookCells.push(index);
+          }
+          if (failed) break;
+        }
+        if (failed) continue;
+
+        letters.forEach((letter, index) => {
+          if (letter) return;
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          letters[index] = fillerLetters[seed % fillerLetters.length];
         });
-      });
+        return letters;
+      }
 
-      letters.forEach((letter, index) => {
-        if (letter) return;
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        letters[index] = fillerLetters[seed % fillerLetters.length];
-      });
-      return letters;
+      throw new Error(`흩어진 문자판을 만들 공간이 부족합니다: ${boardSize}×${boardSize}`);
     }
 
     hardBoards[0].letters = createScatteredLetters(hardBoards[0].books, actualBoardSize, 9137);
@@ -664,10 +680,10 @@
       { id: "crowd", answer: "군중심리" },
       { id: "crime-punishment", answer: "죄와벌" },
       { id: "justice", answer: "정의란무엇인가" },
-      { id: "prince", answer: "군주론" },
-      { id: "selfish-gene", answer: "이기적유전자" },
-      { id: "vegetarian", answer: "채식주의자" },
-      { id: "human-acts", answer: "소년이온다" }
+      { id: "wheel-under-the-sky", answer: "수레바퀴아래서" },
+      { id: "do-you-like-brahms", answer: "브람스를좋아하세요" },
+      { id: "proof-of-the-nine", answer: "구의증명" },
+      { id: "odyssey", answer: "오디세이아" }
     ];
     examplePuzzles["hard-practice"] = {
       boardSize: 7,
