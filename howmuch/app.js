@@ -64,16 +64,16 @@ function getCounts() {
 function validateCounts(counts) {
   if (
     counts.guestCount < 2 ||
-    counts.guestCount > 8 ||
+    counts.guestCount > 20 ||
     counts.participantCount < 2 ||
-    counts.participantCount > 8 ||
+    counts.participantCount > 20 ||
     counts.roundCount < 1 ||
     counts.roundCount > 10 ||
     counts.totalLimit < 0 ||
     counts.guessTime < 1 ||
     counts.guessTime > 60
   ) {
-    showToast("인원은 2~8명, 라운드는 1~10개, 추측 시간은 1~60분, 총합 제한은 0원 이상이어야 합니다.");
+    showToast("인원은 2~20명, 라운드는 1~10개, 추측 시간은 1~60분, 총합 제한은 0원 이상이어야 합니다.");
     return false;
   }
   return true;
