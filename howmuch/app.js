@@ -83,12 +83,30 @@ function buildConfiguration() {
   const counts = getCounts();
   if (!validateCounts(counts)) return;
 
+  const defaultNames = [
+    "노예린",
+    "정민규",
+    "이채림",
+    "정다예",
+    "정승교",
+    "윤지명",
+    "조민솔",
+    "박상록",
+    "김서윤",
+    "안성연",
+    "오준호",
+    "이동규",
+    "김도현",
+    "최민주",
+    "염지웅",
+    "이수안"
+  ];
   const guestCards = Array.from({ length: counts.guestCount }, (_, guestIndex) => `
     <article class="person-card">
       <h4>게스트 ${guestIndex + 1}</h4>
       <label class="field">
         <span>이름</span>
-        <input class="guest-name" data-index="${guestIndex}" type="text" maxlength="20" placeholder="게스트 이름">
+        <input class="guest-name" data-index="${guestIndex}" type="text" maxlength="20" value="${escapeHtml(defaultNames[guestIndex] || `게스트 ${guestIndex + 1}`)}" placeholder="게스트 이름">
       </label>
       <div class="guest-total">
         <span>입력한 총합</span>
@@ -102,16 +120,107 @@ function buildConfiguration() {
       <h4>참가자 ${participantIndex + 1}</h4>
       <label class="field">
         <span>이름</span>
-        <input class="participant-name" data-index="${participantIndex}" type="text" maxlength="20" placeholder="참가자 이름">
+        <input class="participant-name" data-index="${participantIndex}" type="text" maxlength="20" value="${escapeHtml(defaultNames[participantIndex] || `참가자 ${participantIndex + 1}`)}" placeholder="참가자 이름">
       </label>
     </article>
   `).join("");
 
   const defaultProducts = [
-    "한 학기 대학 등록금",
-    "원하는 스타와의 1시간 만남",
-    "당신이 받아 마땅한 월급",
-    "3년 만의 휴가, 9박 10일 비용"
+    "가장 먹고 싶은 저녁 식단 1인분",
+    "10년 된 애인과의 하루 데이트 비용",
+    "원하는 스타와의 1시간 만남 비용",
+    "한 학기 대학 등록금 적정 비용",
+    "3년 만의 휴가, 9박 10일 여행 비용"
+  ];
+  const firstRoundGuestPrices = [
+    35000,
+    30000,
+    100000,
+    12000,
+    40000,
+    300000,
+    26000, 
+    16000,
+    12400,
+    30000,
+    20000,
+    35000,
+    50000,
+    20000,
+    9000,
+    500
+  ];
+  const secondRoundGuestPrices = [
+    86000,
+    100000,
+    30000,
+    70000,
+    50000,
+    50000,
+    50000,
+    100000,
+    60000,
+    50000,
+    100000,
+    35000,
+    35000,
+    70000,
+    30000,
+    999999
+  ];
+  const thirdRoundGuestPrices = [
+    9000000,
+    3000000,
+    1000000,
+    5000000,
+    5000000,
+    100000,
+    150000,
+    1000000,
+    10320,
+    0,
+    100000,
+    350000,
+    3000000,
+    50000,
+    1000000,
+    10320
+  ];
+  const fourthRoundGuestPrices = [
+    4500000,
+    3000000,
+    5000000,
+    4500000,
+    3000000,
+    3000000,
+    4000000,
+    4000000,
+    3000000,
+    3000000,
+    4000000,
+    3500000,
+    2000000,
+    2000000,
+    1500000,
+    9900
+  ];
+  const fifthRoundGuestPrices = [
+    7200000,
+    8000000,
+    5000000,
+    1500000,
+    2500000,
+    7000000,
+    6000000,
+    5000000,
+    6000000,
+    5000000,
+    3600000,
+    3500000,
+    2000000,
+    3000000,
+    2000000,
+    1000000
   ];
   const roundCards = Array.from({ length: counts.roundCount }, (_, roundIndex) => `
     <article class="round-card">
@@ -128,7 +237,7 @@ function buildConfiguration() {
         ${Array.from({ length: counts.guestCount }, (_, guestIndex) => `
           <label class="field">
             <span>게스트 ${guestIndex + 1} 가격</span>
-            <input class="guest-price" data-round="${roundIndex}" data-guest="${guestIndex}" type="number" min="0" step="100" placeholder="가격">
+            <input class="guest-price" data-round="${roundIndex}" data-guest="${guestIndex}" type="number" min="0" step="1" value="${roundIndex === 0 && firstRoundGuestPrices[guestIndex] !== undefined ? firstRoundGuestPrices[guestIndex] : roundIndex === 1 && secondRoundGuestPrices[guestIndex] !== undefined ? secondRoundGuestPrices[guestIndex] : roundIndex === 2 && thirdRoundGuestPrices[guestIndex] !== undefined ? thirdRoundGuestPrices[guestIndex] : roundIndex === 3 && fourthRoundGuestPrices[guestIndex] !== undefined ? fourthRoundGuestPrices[guestIndex] : roundIndex === 4 && fifthRoundGuestPrices[guestIndex] !== undefined ? fifthRoundGuestPrices[guestIndex] : ""}" placeholder="가격">
           </label>
         `).join("")}
       </div>
@@ -181,7 +290,7 @@ function collectConfiguration() {
     const points = Number($(`.round-points[data-round="${roundIndex}"]`).value);
     const guestPrices = $$(".guest-price")
       .filter((input) => Number(input.dataset.round) === roundIndex)
-      .map((input) => Number(input.value));
+      .map((input) => input.value.trim() === "" ? Number.NaN : Number(input.value));
 
     if (!product || guestPrices.some((price) => !Number.isFinite(price) || price < 0)) {
       showToast(`${roundIndex + 1}라운드의 상품과 모든 게스트 가격을 입력해 주세요.`);
